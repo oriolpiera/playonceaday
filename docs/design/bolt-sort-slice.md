@@ -1,6 +1,6 @@
 # Vertical Slice — "Bolt Sort" (Screw Sort puzzle, daily format)
 
-Status: design, pre-Godot. Working title **Bolt Sort**.
+Status: v1 implemented (daily flow, practice, save/streak, placeholder SFX, headless tests). Working title **Bolt Sort**.
 
 ## 1. Why this mechanic
 

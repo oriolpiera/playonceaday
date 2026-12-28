@@ -11,7 +11,14 @@ config_version=5
 [application]
 
 config/name="Play Once a Day"
+run/main_scene="res://scenes/home.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+
+[autoload]
+
+SaveManager="*res://core/save_manager.gd"
+AudioManager="*res://core/audio_manager.gd"
+GameSession="*res://core/game_session.gd"
 
 [display]
 
