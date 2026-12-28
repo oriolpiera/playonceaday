@@ -23,6 +23,11 @@ const GAMES := {
 		"scene": "res://games/pixel_pop/pixel_pop_game.tscn",
 		"practice_difficulty": 2,
 	},
+	"sand_sort": {
+		"title": "SAND SORT",
+		"scene": "res://games/sand_sort/sand_sort_game.tscn",
+		"practice_difficulty": 2,
+	},
 }
 
 

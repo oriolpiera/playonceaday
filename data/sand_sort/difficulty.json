@@ -1,0 +1,12 @@
+{
+  "max_difficulty": 5,
+  "daily_difficulty": 3,
+  "conveyor_capacity": 5,
+  "difficulties": [
+    { "level": 1, "colors": 2, "capacity": 3, "per_color": 2, "grid_cols": 2, "grid_rows": 2, "locked_fraction": 0.25, "columns": 4 },
+    { "level": 2, "colors": 3, "capacity": 3, "per_color": 2, "grid_cols": 3, "grid_rows": 2, "locked_fraction": 0.3333, "columns": 5 },
+    { "level": 3, "colors": 3, "capacity": 4, "per_color": 3, "grid_cols": 3, "grid_rows": 3, "locked_fraction": 0.3333, "columns": 6 },
+    { "level": 4, "colors": 4, "capacity": 3, "per_color": 2, "grid_cols": 4, "grid_rows": 2, "locked_fraction": 0.375, "columns": 6 },
+    { "level": 5, "colors": 4, "capacity": 5, "per_color": 2, "grid_cols": 4, "grid_rows": 2, "locked_fraction": 0.5, "columns": 6 }
+  ]
+}

@@ -22,6 +22,7 @@ func _ready() -> void:
 	_streams["shoot"] = _tone(1046.5, 0.04, "square", 0.14)
 	_streams["pop"] = _tone(660.0, 0.08, "sine", 0.36)
 	_streams["send"] = _tone(392.0, 0.09, "sine", 0.30)
+	_streams["sand"] = _tone(420.0, 0.035, "sine", 0.15)
 	_streams["plate_fall"] = _thud()
 	_streams["win"] = _arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.10)
 	_streams["invalid"] = _tone(165.0, 0.08, "square", 0.22)
