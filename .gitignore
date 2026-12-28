@@ -18,6 +18,11 @@ export_credentials.cfg
 *.aab
 *.pck
 
+# Signing material (never commit)
+*.jks
+*.keystore
+export_credentials.cfg
+
 # Translations (auto-generated)
 *.translation
 

@@ -69,6 +69,22 @@ godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game pipe_ro
 godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game lights_out --date 2026-12-28 --out /tmp/lights.png
 ```
 
+## Android release (signed APK)
+
+Full runbook: `docs/release-android.md`. Short version:
+
+```bash
+# local: needs Godot 4.8 export templates + Android SDK (platforms;android-36, build-tools;36.1.0) + JDK 17
+export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/.android-keys/playonceaday-release.jks"
+export GODOT_ANDROID_KEYSTORE_RELEASE_USER="playonceaday"
+tools/build_android_release.sh --bump --version-name 1.0.1   # prompts password, verifies signature
+
+# remote: push a tag; GitHub Actions builds and attaches the APK to the Release
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+CI secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`.
+
 ## Layout
 
 ```
@@ -84,5 +100,7 @@ scripts/ui/           ui_style, win_overlay, stuck_overlay, hamburger_menu, menu
 scripts/fx/           juice.gd (shared)
 data/                 schedule.json + <game>/difficulty.json for each game
 tests/                headless + scene smoke suites
-tools/                dump_level, capture_preview
+tools/                dump_level, capture_preview, build_android_release.sh
+export_presets.cfg    Android export preset (no secrets)
+.github/workflows/    android-release.yml (tag-triggered signed APK + GitHub Release)
 ```
