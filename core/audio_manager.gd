@@ -15,6 +15,8 @@ func _ready() -> void:
 	_streams["place"] = _tone(740.0, 0.09, "sine", 0.40)
 	_streams["box_full"] = _tone(1046.5, 0.20, "sine", 0.45)
 	_streams["unlock"] = _tone(587.33, 0.16, "sine", 0.40)
+	_streams["rotate"] = _tone(360.0, 0.045, "square", 0.20)
+	_streams["link"] = _tone(987.77, 0.09, "sine", 0.28)
 	_streams["plate_fall"] = _thud()
 	_streams["win"] = _arpeggio([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.10)
 	_streams["invalid"] = _tone(165.0, 0.08, "square", 0.22)

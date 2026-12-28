@@ -153,9 +153,10 @@ games/bolt_sort/
   screw_view.gd        # Node2D: hit radius 48, flight tween, locked shake
   box_view.gd          # tray slot stack + fill animation
   locked_chips.gd      # unlock-queue preview chips
-  win_overlay.gd       # board clear panel
-  stuck_overlay.gd     # deadlock panel
-  juice.gd             # screenshake, particles, confetti (tween-based)
+
+scripts/ui/            win_overlay.gd, stuck_overlay.gd (shared across games)
+scripts/fx/            juice.gd (GameJuice: screenshake, particles, confetti)
+core/                  daily_seed, daily_schedule, game_registry, game_session, save_manager, audio_manager
 scenes/
   home.tscn
   game.tscn

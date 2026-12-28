@@ -7,11 +7,12 @@ const PlateView := preload("res://games/bolt_sort/plate_view.gd")
 const ScrewView := preload("res://games/bolt_sort/screw_view.gd")
 const BoxView := preload("res://games/bolt_sort/box_view.gd")
 const LockedChips := preload("res://games/bolt_sort/locked_chips.gd")
-const Juice := preload("res://games/bolt_sort/juice.gd")
-const WinOverlay := preload("res://games/bolt_sort/win_overlay.gd")
-const StuckOverlay := preload("res://games/bolt_sort/stuck_overlay.gd")
+const Juice := preload("res://scripts/fx/juice.gd")
+const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
+const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
 
+const GAME_ID := "bolt_sort"
 const BOARD := Vector2(1080.0, 1920.0)
 const HIT_RADIUS := 48.0
 const TRAY_TOP := 1450.0
@@ -74,13 +75,12 @@ func _consume_session() -> void:
 	mode = GameSession.mode
 	if mode == "daily":
 		date_string = GameSession.date_string if GameSession.date_string != "" else Daily.today_string()
-		seed_value = Daily.for_date(date_string)
+		seed_value = Daily.for_date(GAME_ID, date_string)
 		difficulty = int(Gen.load_config()["daily_difficulty"])
 	else:
+		date_string = ""
 		difficulty = maxi(1, GameSession.difficulty)
 		seed_value = GameSession.seed_value if GameSession.seed_value != 0 else int(randi() & 0x7fffffff)
-	if GameSession.seed_value != 0 and mode == "practice":
-		seed_value = GameSession.seed_value
 
 
 func _build_scene() -> void:
@@ -409,7 +409,7 @@ func _set_stuck() -> void:
 		_shine_timer.stop()
 	AudioManager.play("invalid", 0.7)
 	var overlay: Control = StuckOverlay.new()
-	overlay.setup({"mode": mode, "date_string": date_string})
+	overlay.setup({"game_id": GAME_ID})
 	ui_layer.add_child(overlay)
 
 
@@ -441,20 +441,27 @@ func _finish() -> void:
 	AudioManager.play("win")
 	Juice.confetti(fx_layer)
 
-	var info := {
-		"mode": mode,
-		"date_string": date_string,
-		"time_ms": elapsed_ms,
-		"taps": taps,
-	}
+	var lines: Array = ["%d taps" % taps]
 	if mode == "daily":
-		var rec := SaveManager.record_daily_win(date_string, elapsed_ms, taps)
-		info["streak"] = rec["streak"]
-		info["new_best"] = rec["new_best"]
+		var rec := SaveManager.record_daily_win(GAME_ID, date_string, {"time_ms": elapsed_ms, "taps": taps})
+		var streak_text := "Streak: %d" % int(rec["streak"])
+		if bool(rec["new_best"]):
+			streak_text += "  -  NEW BEST!"
+		lines.append(streak_text)
 	else:
-		info["new_best"] = SaveManager.record_practice(elapsed_ms)
-		info["best_ms"] = SaveManager.practice_best_time_ms()
+		var new_best := SaveManager.record_practice(GAME_ID, elapsed_ms)
+		var best_text := "Best: %s" % Ui.format_time(SaveManager.practice_best_time_ms(GAME_ID))
+		if new_best:
+			best_text += "  -  NEW BEST!"
+		lines.append(best_text)
 
+	var info := {
+		"game_id": GAME_ID,
+		"mode": mode,
+		"title": "BOARD CLEAR!",
+		"time_ms": elapsed_ms,
+		"lines": lines,
+	}
 	var overlay: Control = WinOverlay.new()
 	overlay.setup(info)
 	ui_layer.add_child(overlay)

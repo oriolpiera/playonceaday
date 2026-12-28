@@ -29,7 +29,7 @@ func _initialize() -> void:
 			i += 1
 
 	if date != "":
-		seed_value = Daily.for_date(date)
+		seed_value = Daily.for_date("bolt_sort", date)
 		if difficulty < 0:
 			difficulty = int(Gen.load_config()["daily_difficulty"])
 	if seed_value < 0:

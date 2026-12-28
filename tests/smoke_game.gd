@@ -14,6 +14,7 @@ func _ready() -> void:
 	SaveManager.data = SaveManager._default_data()
 	SaveManager.save_data()
 
+	GameSession.game_id = "bolt_sort"
 	GameSession.mode = "daily"
 	GameSession.date_string = TEST_DATE
 	GameSession.seed_value = 0
@@ -76,23 +77,33 @@ func _ready() -> void:
 	for hex in game.box_filled:
 		check(int(game.box_filled[hex]) == 3, "box %s full" % hex)
 
-	var saved := SaveManager.get_daily_result(TEST_DATE)
+	var saved := SaveManager.get_daily_result("bolt_sort", TEST_DATE)
 	check(not saved.is_empty(), "daily result saved")
 	check(int(saved.get("taps", 0)) == 15, "saved taps == 15")
-	check(SaveManager.current_streak(TEST_DATE) == 1, "streak is 1 after first daily")
-	check(SaveManager.is_daily_done(TEST_DATE), "daily marked done")
+	check(SaveManager.current_streak("bolt_sort", TEST_DATE) == 1, "streak is 1 after first daily")
+	check(SaveManager.is_daily_done("bolt_sort", TEST_DATE), "daily marked done")
+	# per-game isolation: another game is unaffected by bolt_sort's daily
+	check(not SaveManager.is_daily_done("pipe_rotate", TEST_DATE), "other game daily not marked done")
+	check(SaveManager.current_streak("pipe_rotate", TEST_DATE) == 0, "other game streak independent")
 
 	# replaying the same date must not double the streak
-	var rec := SaveManager.record_daily_win(TEST_DATE, 5000, 15)
+	var rec := SaveManager.record_daily_win("bolt_sort", TEST_DATE, {"time_ms": 5000, "taps": 15})
 	check(int(rec["streak"]) == 1, "streak not double-counted on replay")
 	check(not bool(rec["new_streak"]), "replay is not a new streak")
+	check(int(SaveManager.get_daily_result("bolt_sort", TEST_DATE).get("time_ms", 0)) == 5000, "replay keeps better time")
 
 	# next day continues the streak
-	var next := SaveManager.record_daily_win("2001-01-02", 6000, 15)
+	var next := SaveManager.record_daily_win("bolt_sort", "2001-01-02", {"time_ms": 6000, "taps": 15})
 	check(int(next["streak"]) == 2, "streak continues on next day")
 	# skipping a day resets
-	var skip := SaveManager.record_daily_win("2001-01-04", 6000, 15)
+	var skip := SaveManager.record_daily_win("bolt_sort", "2001-01-04", {"time_ms": 6000, "taps": 15})
 	check(int(skip["streak"]) == 1, "streak resets after skipped day")
+
+	# practice best per game
+	check(SaveManager.record_practice("bolt_sort", 30000), "first practice best recorded")
+	check(not SaveManager.record_practice("bolt_sort", 40000), "slower practice not a best")
+	check(SaveManager.practice_best_time_ms("bolt_sort") == 30000, "practice best kept")
+	check(SaveManager.practice_best_time_ms("pipe_rotate") == 0, "practice best isolated per game")
 
 	# --- deadlock detection with an injected level ---------------------------
 	game.queue_free()
@@ -130,6 +141,7 @@ func _ready() -> void:
 	for child in game2.ui_layer.get_children():
 		if child.get_script() != null and str(child.get_script().resource_path).ends_with("stuck_overlay.gd"):
 			found_overlay = true
+			break
 	check(found_overlay, "stuck overlay added")
 	game2.queue_free()
 	await get_tree().process_frame

@@ -65,14 +65,15 @@ func test_daily_seed() -> void:
 	print("== daily seed ==")
 	var dates := ["2026-12-28", "2026-12-29", "2027-01-01", "2026-02-28", "2026-03-01"]
 	for ds in dates:
-		var a: int = Daily.for_date(ds)
-		var b: int = Daily.for_date(ds)
+		var a: int = Daily.for_date("bolt_sort", ds)
+		var b: int = Daily.for_date("bolt_sort", ds)
 		check(a == b, "daily seed stable for %s" % ds)
 		check(a >= 0 and a <= 0x7fffffff, "daily seed in int32 positive range for %s" % ds)
-	check(Daily.for_date("2026-12-28") != Daily.for_date("2026-12-29"), "consecutive dates differ")
+	check(Daily.for_date("bolt_sort", "2026-12-28") != Daily.for_date("bolt_sort", "2026-12-29"), "consecutive dates differ")
+	check(Daily.for_date("bolt_sort", "2026-12-28") != Daily.for_date("pipe_rotate", "2026-12-28"), "games get different seeds for the same date")
 	check(Daily.today_string().length() == 10 and Daily.today_string().count("-") == 2, "today_string format YYYY-MM-DD")
 	# lock the exact value so a future Godot upgrade cannot silently change daily puzzles
-	var locked := Daily.for_date("2026-12-28")
+	var locked := Daily.for_date("bolt_sort", "2026-12-28")
 	check(locked == 912738216, "locked daily seed for 2026-12-28 changed: %d" % locked)
 
 
@@ -122,7 +123,7 @@ func test_invariants_detailed() -> void:
 	var plates_hist := {}
 	for i in 100:
 		var dt := "2026-%02d-%02d" % [1 + i / 28, 1 + i % 28]
-		var level := Gen.generate(Daily.for_date(dt), 3)
+		var level := Gen.generate(Daily.for_date("bolt_sort", dt), 3)
 		check(level["screws"].size() == 15, "daily has 15 screws (%s)" % dt)
 		check(level["boxes"].size() == 5, "daily has 5 boxes (%s)" % dt)
 		check(int(level["open_boxes"]) == 3, "daily opens 3 of 5 boxes (%s)" % dt)

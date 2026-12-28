@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://games/pipe_rotate/pipe_rotate_game.gd" id="1_pipe"]
+
+[node name="PipeRotateGame" type="Node2D"]
+script = ExtResource("1_pipe")

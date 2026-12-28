@@ -1,7 +1,9 @@
 extends Control
-## Shown when no visible screw matches an open box (deadlock).
+## Shared win screen overlay.
+## setup({"game_id", "mode", "title", "time_ms", "lines": [String, ...]})
 
 const Ui := preload("res://scripts/ui/ui_style.gd")
+const Registry := preload("res://core/game_registry.gd")
 
 var _info: Dictionary = {}
 
@@ -28,7 +30,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	var psb := StyleBoxFlat.new()
 	psb.bg_color = Color("#18202c")
-	psb.border_color = Color("#e74c3c").darkened(0.25)
+	psb.border_color = Color("#2c3a4f")
 	psb.set_border_width_all(3)
 	psb.set_corner_radius_all(40)
 	psb.content_margin_left = 56.0
@@ -41,30 +43,40 @@ func _ready() -> void:
 
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 24)
+	v.add_theme_constant_override("separation", 20)
 	panel.add_child(v)
 
-	v.add_child(Ui.label("STUCK!", 88, Color("#e74c3c").lightened(0.15)))
-	v.add_child(Ui.label("No visible screw matches an open box.", 38, Ui.TEXT))
-	v.add_child(Ui.label("Try a different order.", 34, Ui.MUTED))
+	v.add_child(Ui.label(str(_info.get("title", "BOARD CLEAR!")), 78, Ui.ACCENT))
+	v.add_child(Ui.label(Ui.format_time(int(_info.get("time_ms", 0))), 120, Ui.TEXT))
+
+	var lines: Array = _info.get("lines", [])
+	for i in lines.size():
+		var is_first := i == 0
+		v.add_child(Ui.label(str(lines[i]), 38 if is_first else 44, Ui.MUTED if is_first else Ui.TEXT))
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 28)
 	v.add_child(spacer)
 
-	var retry_btn := Ui.button("TRY AGAIN", Ui.ACCENT, Color("#0e131b"), 42)
-	retry_btn.pressed.connect(_on_retry)
-	v.add_child(retry_btn)
-
-	var home_btn := Ui.button("BACK TO HOME", Ui.SECONDARY, Ui.TEXT, 40)
+	var home_btn := Ui.button("BACK TO HOME", Ui.ACCENT, Color("#0e131b"), 42)
 	home_btn.pressed.connect(_on_home)
 	v.add_child(home_btn)
 
-
-func _on_retry() -> void:
-	# Same GameSession (mode/date/seed) -> same board.
-	get_tree().change_scene_to_file("res://games/bolt_sort/bolt_sort_game.tscn")
+	if str(_info.get("mode", "daily")) == "daily":
+		var practice_btn := Ui.button("PRACTICE", Ui.SECONDARY, Ui.TEXT, 40)
+		practice_btn.pressed.connect(_on_practice)
+		v.add_child(practice_btn)
 
 
 func _on_home() -> void:
 	get_tree().change_scene_to_file("res://scenes/home.tscn")
+
+
+func _on_practice() -> void:
+	var game_id := str(_info.get("game_id", GameSession.game_id))
+	GameSession.game_id = game_id
+	GameSession.mode = "practice"
+	GameSession.date_string = ""
+	GameSession.difficulty = Registry.practice_difficulty(game_id)
+	GameSession.seed_value = int(randi() & 0x7fffffff)
+	get_tree().change_scene_to_file(Registry.scene_path(game_id))

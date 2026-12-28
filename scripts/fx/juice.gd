@@ -1,6 +1,6 @@
-class_name BoltJuice
+class_name GameJuice
 extends RefCounted
-## Small procedural juice helpers: screen shake, dust, confetti.
+## Shared procedural juice helpers: screen shake, dust, confetti.
 
 
 static func shake(node: Node2D, strength: float, duration: float) -> void:

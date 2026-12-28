@@ -1,13 +1,13 @@
 class_name DailySeed
 extends RefCounted
 ## Deterministic seed derivation for daily puzzles.
-## Same date string -> same seed on every device and every run.
+## Same (game_id, date) -> same seed on every device and every run.
 
-const PREFIX := "bolt_sort:"
+const DEFAULT_GAME := "bolt_sort"
 
 
-static func for_date(date_string: String) -> int:
-	return int((PREFIX + date_string).hash() & 0x7fffffff)
+static func for_date(game_id: String, date_string: String) -> int:
+	return int((game_id + ":" + date_string).hash() & 0x7fffffff)
 
 
 static func today_string() -> String:

@@ -13,10 +13,14 @@ func _ready() -> void:
 	var difficulty := 3
 	var show_home := false
 	var show_win := false
+	var game_id := "bolt_sort"
 	var i := 0
 	while i < args.size():
 		var a: String = args[i]
-		if a == "--home":
+		if a == "--game" and i + 1 < args.size():
+			game_id = args[i + 1]
+			i += 2
+		elif a == "--home":
 			show_home = true
 			i += 1
 		elif a == "--win":
@@ -38,19 +42,23 @@ func _ready() -> void:
 			i += 1
 
 	SaveManager.save_path = "user://preview_progress.json"
+	GameSession.game_id = game_id
 	GameSession.mode = "daily"
 	GameSession.date_string = date_string
 	if seed_value >= 0:
 		GameSession.mode = "practice"
 		GameSession.seed_value = seed_value
 		GameSession.difficulty = difficulty
-	var scene_path := "res://scenes/home.tscn" if show_home else "res://games/bolt_sort/bolt_sort_game.tscn"
+	var scene_path := "res://scenes/home.tscn" if show_home else str(GameRegistry.scene_path(game_id))
 	var game: Node = load(scene_path).instantiate()
 	add_child(game)
 	await get_tree().create_timer(0.5).timeout
 	if show_win:
-		game.set("screws_left", 0)
-		game.call("_finish")
+		if game.has_method("_finish"):
+			game.call("_finish")
+		elif game.has_method("_win"):
+			game.set("taps", 12)
+			game.call("_win")
 		await get_tree().create_timer(1.0).timeout
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()

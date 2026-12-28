@@ -1,15 +1,14 @@
 extends Control
-## Home screen: play daily, see streak, practice.
+## Home hub: today's daily puzzle (chosen by DailySchedule) + practice for every game.
 
 const Daily := preload("res://core/daily_seed.gd")
-const Gen := preload("res://games/bolt_sort/level_generator.gd")
+const Registry := preload("res://core/game_registry.gd")
+const Schedule := preload("res://core/daily_schedule.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
-
-const GAME_SCENE := "res://games/bolt_sort/bolt_sort_game.tscn"
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
 
 
@@ -29,61 +28,72 @@ func _build() -> void:
 
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 26)
+	v.add_theme_constant_override("separation", 18)
 	v.custom_minimum_size = Vector2(780, 0)
 	center.add_child(v)
 
 	var today := Daily.today_string()
-	var streak := SaveManager.current_streak(today)
-	var done_today := SaveManager.is_daily_done(today)
+	var today_game := Schedule.game_for_date(today)
+	var streak := SaveManager.current_streak(today_game, today)
+	var done_today := SaveManager.is_daily_done(today_game, today)
 
-	var title := Ui.label("BOLT SORT", 108, Ui.TEXT)
-	v.add_child(title)
-	v.add_child(Ui.label("Daily puzzle  -  %s" % today, 36, Ui.MUTED))
+	v.add_child(Ui.label("PLAY ONCE A DAY", 54, Ui.MUTED))
+	v.add_child(Ui.label(today, 34, Ui.MUTED.darkened(0.1)))
+
+	var gap_top := Control.new()
+	gap_top.custom_minimum_size = Vector2(0, 26)
+	v.add_child(gap_top)
+
+	v.add_child(Ui.label("TODAY'S PUZZLE", 30, Ui.MUTED))
+	v.add_child(Ui.label(Registry.title(today_game), 104, Ui.TEXT))
 
 	if streak > 0:
-		v.add_child(Ui.label("Streak: %d   (best %d)" % [streak, SaveManager.best_streak()], 44, Ui.TEXT))
+		v.add_child(Ui.label("Streak: %d   (best %d)" % [streak, SaveManager.best_streak(today_game)], 44, Ui.TEXT))
 	else:
 		v.add_child(Ui.label("Start your streak today", 40, Ui.MUTED))
 
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 40)
-	v.add_child(gap)
+	var gap_play := Control.new()
+	gap_play.custom_minimum_size = Vector2(0, 14)
+	v.add_child(gap_play)
 
 	if done_today:
-		var res := SaveManager.get_daily_result(today)
+		var res := SaveManager.get_daily_result(today_game, today)
 		v.add_child(Ui.label("Today cleared in %s" % Ui.format_time(int(res.get("time_ms", 0))), 38, Ui.ACCENT))
 		var replay := Ui.button("REPLAY DAILY", Ui.ACCENT, Color("#0e131b"), 44)
-		replay.pressed.connect(_on_daily)
+		replay.pressed.connect(_on_daily.bind(today_game))
 		v.add_child(replay)
 	else:
 		var play := Ui.button("PLAY DAILY", Ui.ACCENT, Color("#0e131b"), 46)
-		play.pressed.connect(_on_daily)
+		play.pressed.connect(_on_daily.bind(today_game))
 		v.add_child(play)
 
-	var practice := Ui.button("PRACTICE", Ui.SECONDARY, Ui.TEXT, 40)
-	practice.pressed.connect(_on_practice)
-	v.add_child(practice)
+	var gap_section := Control.new()
+	gap_section.custom_minimum_size = Vector2(0, 42)
+	v.add_child(gap_section)
 
-	var best_ms := SaveManager.practice_best_time_ms()
-	if best_ms > 0:
-		v.add_child(Ui.label("Practice best: %s" % Ui.format_time(best_ms), 32, Ui.MUTED))
+	v.add_child(Ui.label("PRACTICE", 32, Ui.MUTED))
+	for game_id in Registry.ids():
+		var btn := Ui.button("PRACTICE  -  %s" % Registry.title(game_id), Ui.SECONDARY, Ui.TEXT, 36)
+		btn.pressed.connect(_on_practice.bind(game_id))
+		v.add_child(btn)
+		var best_ms := SaveManager.practice_best_time_ms(game_id)
+		if best_ms > 0:
+			v.add_child(Ui.label("Best: %s" % Ui.format_time(best_ms), 28, Ui.MUTED))
 
-	v.add_child(Ui.label("Tap a visible screw to sort it into its colour box", 30, Ui.MUTED))
-	v.add_child(Ui.label("Complete a box to unlock the next colour", 30, Ui.MUTED))
 
-
-func _on_daily() -> void:
+func _on_daily(game_id: String) -> void:
+	GameSession.game_id = game_id
 	GameSession.mode = "daily"
 	GameSession.date_string = Daily.today_string()
-	GameSession.seed_value = Daily.for_date(GameSession.date_string)
-	GameSession.difficulty = int(Gen.load_config()["daily_difficulty"])
-	get_tree().change_scene_to_file(GAME_SCENE)
+	GameSession.seed_value = Daily.for_date(game_id, GameSession.date_string)
+	GameSession.difficulty = 0  # controller uses the game's daily difficulty
+	get_tree().change_scene_to_file(Registry.scene_path(game_id))
 
 
-func _on_practice() -> void:
+func _on_practice(game_id: String) -> void:
+	GameSession.game_id = game_id
 	GameSession.mode = "practice"
 	GameSession.date_string = ""
-	GameSession.difficulty = 2
+	GameSession.difficulty = Registry.practice_difficulty(game_id)
 	GameSession.seed_value = int(randi() & 0x7fffffff)
-	get_tree().change_scene_to_file(GAME_SCENE)
+	get_tree().change_scene_to_file(Registry.scene_path(game_id))
