@@ -18,6 +18,11 @@ const GAMES := {
 		"scene": "res://games/lights_out/lights_out_game.tscn",
 		"practice_difficulty": 2,
 	},
+	"pixel_pop": {
+		"title": "PIXEL POP",
+		"scene": "res://games/pixel_pop/pixel_pop_game.tscn",
+		"practice_difficulty": 2,
+	},
 }
 
 

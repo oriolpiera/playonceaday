@@ -47,8 +47,8 @@ func _ready() -> void:
 	panel.add_child(v)
 
 	v.add_child(Ui.label("STUCK!", 88, Color("#e74c3c").lightened(0.15)))
-	v.add_child(Ui.label("No visible screw matches an open box.", 38, Ui.TEXT))
-	v.add_child(Ui.label("Try a different order.", 34, Ui.MUTED))
+	v.add_child(Ui.label(str(_info.get("message", "No visible screw matches an open box.")), 38, Ui.TEXT))
+	v.add_child(Ui.label(str(_info.get("hint", "Try a different order.")), 34, Ui.MUTED))
 
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 28)

@@ -1,14 +1,15 @@
-# Play Once a Day — Bolt Sort + Pipe Rotate + Lights Out
+# Play Once a Day — Bolt Sort + Pipe Rotate + Lights Out + Pixel Pop
 
-Godot 4.8 + GDScript daily puzzle platform prototype. Three games behind a shared shell
+Godot 4.8 + GDScript daily puzzle platform prototype. Four games behind a shared shell
 (home hub, schedule, per-game save/streak, practice, overlays, juice, placeholder SFX).
 
-- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`
+- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`
 - Games:
   - **Bolt Sort** — screw sort with locked colour boxes until a box completes (can get stuck).
   - **Pipe Rotate** — rotate grid tiles to connect water from the source; moves vs par.
   - **Lights Out** — tap to toggle crosses of lights, turn everything off; exact par.
-- Daily mapping: `data/schedule.json` rotates the three games by date; registry in `core/game_registry.gd`.
+  - **Pixel Pop** — Pixel Flow-style: send shooters from queue/bench to peel a pixel picture layer by layer; bench capacity, hard pixels, moves vs achievable par.
+- Daily mapping: `data/schedule.json` rotates the four games by date; registry in `core/game_registry.gd`.
 
 ## Run
 
@@ -25,12 +26,14 @@ Requires Godot 4.8 (binary installed at `~/.local/bin/godot`).
 godot --headless --path . -s tests/test_level_generator.gd   # bolt: generator+validator+solver, 1200 seeds
 godot --headless --path . -s tests/test_pipe_generator.gd    # pipe: generator+validator, 750 seeds
 godot --headless --path . -s tests/test_lights_generator.gd  # lights: GF(2) solver vs BFS, generator+validator, 600 seeds
+godot --headless --path . -s tests/test_pixel_generator.gd   # pixel: exposure/laps, generator+validator+solution replay, 500 seeds
 godot --headless --path . -s tests/test_schedule.gd          # registry, schedule, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
 godot --headless --path . tests/smoke_game.tscn              # bolt: full playthrough, locks, stuck, save
 godot --headless --path . tests/smoke_pipe_game.tscn         # pipe: daily + practice playthrough, save
 godot --headless --path . tests/smoke_lights_game.tscn       # lights: daily solved at par + practice, save
+godot --headless --path . tests/smoke_pixel_game.tscn        # pixel: daily solution replay, illegal send, stuck, practice
 ```
 
 ## Dev tools
@@ -56,6 +59,7 @@ core/                 daily_seed, daily_schedule, game_registry, game_session,
 games/bolt_sort/      generator, solver, validator, views, controller
 games/pipe_rotate/    generator, validator, tile view, controller
 games/lights_out/     generator, GF(2) solver, validator, tile view, controller
+games/pixel_pop/      rules (exposure/lap), generator, validator, views, controller
 scenes/               home.* (hub)
 scripts/ui/           ui_style, win_overlay, stuck_overlay (shared)
 scripts/fx/           juice.gd (shared)

@@ -1,0 +1,159 @@
+extends Node
+## Headless end-to-end smoke test of Pixel Pop.
+## Run: godot --headless --path . tests/smoke_pixel_game.tscn
+## Uses Engine.time_scale to make lap animations fast.
+
+const TEST_SAVE := "user://test_pixel_progress.json"
+const TEST_DATE := "2001-01-01"
+const PIXEL_SCENE := "res://games/pixel_pop/pixel_pop_game.tscn"
+
+var _failures := 0
+
+
+func _ready() -> void:
+	Engine.time_scale = 4.0
+	SaveManager.save_path = TEST_SAVE
+	SaveManager.data = SaveManager._default_data()
+	SaveManager.save_data()
+
+	# --- daily run -----------------------------------------------------------
+	GameSession.game_id = "pixel_pop"
+	GameSession.mode = "daily"
+	GameSession.date_string = TEST_DATE
+	GameSession.seed_value = 0
+	GameSession.difficulty = 0
+
+	var scene: PackedScene = load(PIXEL_SCENE)
+	var game: Node = scene.instantiate()
+	add_child(game)
+	await get_tree().process_frame
+
+	check(game.size == 5 and game.cells_alive == 25, "daily is 5x5 (25 pixels)")
+	check(game.bench_cap == 5, "bench capacity 5")
+	check(game.bench.is_empty(), "bench starts empty")
+	check(game.queue.size() == (game.level["pigs"] as Array).size(), "queue holds all pigs")
+	check(game.par > 0, "par positive")
+
+	var actions: Array = game.level["solution"]
+	var ok_all := await _play_solution(game, actions)
+	check(ok_all, "every solution action accepted")
+	check(game.finished, "game finished after solution")
+	check(game.cells_alive == 0, "board cleared")
+	check(game.taps == game.par, "taps == par (%d vs %d)" % [game.taps, game.par])
+	check(game.queue.is_empty(), "queue empty at end")
+	check(game.bench.is_empty(), "bench empty at end")
+
+	await get_tree().create_timer(0.6).timeout
+	check(_has_overlay(game, "win_overlay.gd"), "win overlay shown")
+	var saved := SaveManager.get_daily_result("pixel_pop", TEST_DATE)
+	check(not saved.is_empty(), "pixel daily result saved")
+	check(int(saved.get("par", 0)) == game.par, "par saved")
+	check(int(saved.get("taps", 0)) == game.par, "taps saved")
+	check(SaveManager.current_streak("pixel_pop", TEST_DATE) == 1, "pixel streak is 1")
+	check(not SaveManager.is_daily_done("bolt_sort", TEST_DATE), "bolt_sort untouched")
+	check(not SaveManager.is_daily_done("pipe_rotate", TEST_DATE), "pipe_rotate untouched")
+	check(not SaveManager.is_daily_done("lights_out", TEST_DATE), "lights_out untouched")
+
+	# input is ignored after finishing
+	var before := [game.taps, game.queue.size(), game.cells_alive]
+	game._try_send_queue()
+	check(game.taps == before[0] and game.queue.size() == before[1] and game.cells_alive == before[2], "taps ignored after finish")
+
+	game.queue_free()
+	await get_tree().process_frame
+
+	# --- bench-full invalid move + stuck detection (injected level) ----------
+	var stuck_level := {
+		"version": 1, "game": "pixel_pop", "seed": 1, "difficulty": 1,
+		"size": 3, "colors": 2, "bench_capacity": 1,
+		"cells": [0, 0, 0, 0, 1, 0, 0, 0, 0],
+		"hp": [1, 1, 1, 1, 1, 1, 1, 1, 1],
+		"pigs": [
+			{"color": 0, "ammo": 9},
+			{"color": 1, "ammo": 2},
+		],
+		"par": 2,
+		"solution": [],
+	}
+	var game2: Node = scene.instantiate()
+	game2.level_override = stuck_level
+	add_child(game2)
+	await get_tree().process_frame
+	check(game2.cells_alive == 9, "override board has 9 pixels")
+	check(game2.bench_cap == 1, "override bench capacity 1")
+	# pig 0: 8 border hits, 1 leftover -> parks on the only bench slot
+	check(game2._try_send_queue(), "first send accepted")
+	await _wait_idle(game2)
+	check(game2.cells_alive == 1, "only centre pixel remains")
+	check(game2.bench.size() == 1 and int(game2.bench[0]["ammo"]) == 1, "leftover pig parked on bench")
+	# pig 1 would need a bench slot too (2 ammo, 1 pixel): illegal while bench is full
+	var q_before: int = game2.queue.size()
+	check(not game2._try_send_queue(), "bench-full partial send rejected")
+	check(game2.queue.size() == q_before and game2.cells_alive == 1, "rejected send left state unchanged")
+	# no legal move: bench pig colour 0 cannot hit; front pig cannot be sent
+	game2.call("_check_stuck")
+	check(game2.stuck, "stuck detected")
+	check(_has_overlay(game2, "stuck_overlay.gd"), "stuck overlay shown")
+	check(game2.progress_label.text == "Pixels left: 1", "progress label correct (%s)" % game2.progress_label.text)
+	game2.queue_free()
+	await get_tree().process_frame
+
+	# --- practice run --------------------------------------------------------
+	GameSession.game_id = "pixel_pop"
+	GameSession.mode = "practice"
+	GameSession.date_string = ""
+	GameSession.seed_value = 12345
+	GameSession.difficulty = 1
+	var game3: Node = scene.instantiate()
+	add_child(game3)
+	await get_tree().process_frame
+	check(game3.size == 4 and game3.cells_alive == 16, "practice d1 is 4x4")
+	ok_all = await _play_solution(game3, game3.level["solution"])
+	check(ok_all and game3.finished, "practice game solved")
+	await get_tree().create_timer(0.6).timeout
+	check(SaveManager.practice_best_time_ms("pixel_pop") > 0, "practice best recorded")
+	check(SaveManager.practice_best_time_ms("bolt_sort") == 0, "practice best isolated per game")
+	game3.queue_free()
+	await get_tree().process_frame
+
+	if FileAccess.file_exists(TEST_SAVE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))
+	Engine.time_scale = 1.0
+
+	print("smoke_pixel_game: %s" % ("OK" if _failures == 0 else "%d FAILURES" % _failures))
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _play_solution(game: Node, actions: Array) -> bool:
+	for action in actions:
+		var a := str(action)
+		var accepted := false
+		if a == "q":
+			accepted = game._try_send_queue()
+		elif a.begins_with("b"):
+			accepted = game._try_send_bench(int(a.substr(1)))
+		if not accepted:
+			printerr("  action rejected during solution replay: %s" % a)
+			return false
+		await _wait_idle(game)
+	return true
+
+
+func _wait_idle(game: Node) -> void:
+	await get_tree().process_frame
+	while game.busy:
+		await get_tree().process_frame
+
+
+func _has_overlay(game: Node, script_file: String) -> bool:
+	for child in game.ui_layer.get_children():
+		var s = child.get_script()
+		if s != null and str(s.resource_path).ends_with(script_file):
+			return true
+	return false
+
+
+func check(cond: bool, msg: String) -> void:
+	if not cond:
+		_failures += 1
+		printerr("FAIL: " + msg)

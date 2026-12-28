@@ -1,0 +1,515 @@
+extends Node2D
+## Pixel Pop controller: pixel picture, queue + bench of shooters, lap animation, win/stuck.
+
+const Gen := preload("res://games/pixel_pop/pixel_generator.gd")
+const Rules := preload("res://games/pixel_pop/pixel_rules.gd")
+const Daily := preload("res://core/daily_seed.gd")
+const ShooterView := preload("res://games/pixel_pop/pixel_shooter_view.gd")
+const BlockView := preload("res://games/pixel_pop/pixel_block_view.gd")
+const BoltView := preload("res://games/pixel_pop/pixel_bolt.gd")
+const Juice := preload("res://scripts/fx/juice.gd")
+const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
+const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
+const Ui := preload("res://scripts/ui/ui_style.gd")
+
+const GAME_ID := "pixel_pop"
+const BOARD := Vector2(1080.0, 1920.0)
+const PLAY_CENTER := Vector2(540.0, 815.0)
+const GRID_MAX := 800.0
+const MAX_CELL := 160.0
+const ANCHOR := Vector2(540.0, 332.0)
+const BENCH_CENTER_Y := 1478.0
+const BENCH_SLOT_SIZE := Vector2(132.0, 140.0)
+const BENCH_GAP := 14.0
+const QUEUE_FRONT_POS := Vector2(240.0, 1730.0)
+const QUEUE_FRONT_RADIUS := 56.0
+const QUEUE_UPCOMING_START := Vector2(386.0, 1730.0)
+const QUEUE_UPCOMING_STEP := 66.0
+const QUEUE_UPCOMING_RADIUS := 24.0
+const QUEUE_PREVIEW_MAX := 9
+
+var level: Dictionary = {}
+var mode := "daily"
+var date_string := ""
+var difficulty := 3
+var seed_value := 0
+var size := 5
+var color_count := 4
+var bench_cap := 5
+var par := 0
+
+# logic state
+var cells_colors: PackedInt32Array = PackedInt32Array()
+var cells_hp: PackedInt32Array = PackedInt32Array()
+var queue: Array = []     # [{color, ammo}]
+var bench: Array = []     # [{color, ammo}]
+var cells_alive := 0
+var taps := 0
+var start_ms := 0
+var elapsed_ms := 0
+var busy := false
+var finished := false
+var stuck := false
+var level_override: Dictionary = {}  # test hook
+
+# views
+var board_root: Node2D
+var blocks_layer: Node2D
+var shooters_layer: Node2D
+var fx_layer: Node2D
+var ui_layer: CanvasLayer
+var time_label: Label
+var progress_label: Label
+var toast_label: Label
+var _toast_tween: Tween
+var block_views: Array[PixelBlockView] = []
+var block_centers: Array[Vector2] = []
+var grid_origin := Vector2.ZERO
+var cell_size := 140.0
+var bench_start_x := 0.0
+
+
+func _ready() -> void:
+	_consume_session()
+	_prepare_level()
+	_build_scene()
+	_build_board()
+	_refresh_exposure()
+	_refresh_progress()
+	_sync_shooters()
+	start_ms = Time.get_ticks_msec()
+
+
+func _consume_session() -> void:
+	mode = GameSession.mode
+	if mode == "daily":
+		date_string = GameSession.date_string if GameSession.date_string != "" else Daily.today_string()
+		seed_value = Daily.for_date(GAME_ID, date_string)
+		difficulty = int(Gen.load_config()["daily_difficulty"])
+	else:
+		date_string = ""
+		difficulty = maxi(1, GameSession.difficulty)
+		seed_value = GameSession.seed_value if GameSession.seed_value != 0 else int(randi() & 0x7fffffff)
+
+
+func _prepare_level() -> void:
+	if not level_override.is_empty():
+		level = level_override
+	else:
+		level = Gen.generate(seed_value, difficulty)
+	size = int(level["size"])
+	color_count = int(level["colors"])
+	bench_cap = int(level["bench_capacity"])
+	par = int(level["par"])
+
+
+func _build_scene() -> void:
+	var bg := ColorRect.new()
+	bg.color = Ui.BG
+	bg.size = BOARD
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.z_index = -100
+	add_child(bg)
+
+	var panel := Panel.new()
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color("#18202c")
+	psb.set_corner_radius_all(36)
+	panel.add_theme_stylebox_override("panel", psb)
+	panel.position = Vector2(28, 248)
+	panel.size = Vector2(1024, 1132)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.z_index = -90
+	add_child(panel)
+
+	# bench slots
+	var slot_w := BENCH_SLOT_SIZE.x
+	var slot_h := BENCH_SLOT_SIZE.y
+	var total_w := slot_w * float(bench_cap) + BENCH_GAP * float(bench_cap - 1)
+	bench_start_x = (BOARD.x - total_w) * 0.5
+	for i in bench_cap:
+		var slot := Panel.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("#1a222e")
+		sb.border_color = Color("#2c3a4f")
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(22)
+		slot.add_theme_stylebox_override("panel", sb)
+		slot.position = Vector2(bench_start_x + float(i) * (slot_w + BENCH_GAP), BENCH_CENTER_Y - slot_h * 0.5)
+		slot.size = Vector2(slot_w, slot_h)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.z_index = -10
+		add_child(slot)
+
+	board_root = Node2D.new()
+	add_child(board_root)
+	blocks_layer = Node2D.new()
+	board_root.add_child(blocks_layer)
+	shooters_layer = Node2D.new()
+	shooters_layer.z_index = 5
+	add_child(shooters_layer)
+	fx_layer = Node2D.new()
+	fx_layer.z_index = 6
+	add_child(fx_layer)
+
+	ui_layer = CanvasLayer.new()
+	ui_layer.layer = 10
+	add_child(ui_layer)
+
+	var title := Ui.label("PIXEL POP", 42, Ui.MUTED)
+	title.position = Vector2(0, 44)
+	title.size = Vector2(BOARD.x, 52)
+	ui_layer.add_child(title)
+
+	var subtitle := Ui.label("DAILY" if mode == "daily" else "PRACTICE", 28, Ui.MUTED.darkened(0.15))
+	subtitle.position = Vector2(0, 92)
+	subtitle.size = Vector2(BOARD.x, 36)
+	ui_layer.add_child(subtitle)
+
+	time_label = Ui.label("00:00", 84, Ui.TEXT)
+	time_label.position = Vector2(0, 112)
+	time_label.size = Vector2(BOARD.x, 96)
+	ui_layer.add_child(time_label)
+
+	progress_label = Ui.label("", 30, Ui.MUTED)
+	progress_label.position = Vector2(0, 204)
+	progress_label.size = Vector2(BOARD.x, 38)
+	ui_layer.add_child(progress_label)
+
+	toast_label = Ui.label("", 30, Ui.ACCENT)
+	toast_label.position = Vector2(0, 1392)
+	toast_label.size = Vector2(BOARD.x, 36)
+	toast_label.modulate.a = 0.0
+	ui_layer.add_child(toast_label)
+
+	var hint := Ui.label("Tap the front shooter or a waiting one", 26, Ui.MUTED.darkened(0.1))
+	hint.position = Vector2(0, 1874)
+	hint.size = Vector2(BOARD.x, 34)
+	ui_layer.add_child(hint)
+
+
+func _build_board() -> void:
+	cell_size = clampf(GRID_MAX / float(size), 70.0, MAX_CELL)
+	var grid_px := cell_size * float(size)
+	grid_origin = PLAY_CENTER - Vector2(grid_px, grid_px) * 0.5
+	var m := size * size
+	cells_colors = PackedInt32Array()
+	cells_hp = PackedInt32Array()
+	var init_cells: Array = level["cells"]
+	var init_hp: Array = level["hp"]
+	block_views.clear()
+	block_centers.clear()
+	for i in m:
+		var c := int(init_cells[i])
+		var h := int(init_hp[i])
+		cells_colors.append(c)
+		cells_hp.append(h)
+		var x := i % size
+		var y := i / size
+		var center := grid_origin + Vector2((float(x) + 0.5) * cell_size, (float(y) + 0.5) * cell_size)
+		var view: PixelBlockView = BlockView.new()
+		view.setup(Gen.PALETTE[c], h, cell_size)
+		view.position = center
+		blocks_layer.add_child(view)
+		block_views.append(view)
+		block_centers.append(center)
+	cells_alive = m
+	queue.clear()
+	for p in level["pigs"]:
+		queue.append({"color": int(p["color"]), "ammo": int(p["ammo"])})
+	bench.clear()
+
+
+func _process(_delta: float) -> void:
+	if finished:
+		return
+	elapsed_ms = Time.get_ticks_msec() - start_ms
+	time_label.text = Ui.format_time(elapsed_ms)
+
+
+func _refresh_progress() -> void:
+	progress_label.text = "Pixels left: %d" % cells_alive
+
+
+func _refresh_exposure() -> void:
+	var exposed := Rules.compute_exposed(cells_colors, size)
+	for i in block_views.size():
+		if cells_colors[i] != -1 and block_views[i].visible:
+			block_views[i].set_exposed(exposed[i] == 1)
+
+
+func bench_slot_center(i: int) -> Vector2:
+	return Vector2(bench_start_x + float(i) * (BENCH_SLOT_SIZE.x + BENCH_GAP) + BENCH_SLOT_SIZE.x * 0.5, BENCH_CENTER_Y)
+
+
+func _sync_shooters(hide_bench_idx: int = -1) -> void:
+	for child in shooters_layer.get_children():
+		shooters_layer.remove_child(child)
+		child.queue_free()
+	if not queue.is_empty():
+		var front: PixelShooterView = ShooterView.new()
+		front.setup(Gen.PALETTE[int(queue[0]["color"])], int(queue[0]["ammo"]), QUEUE_FRONT_RADIUS)
+		front.position = QUEUE_FRONT_POS
+		shooters_layer.add_child(front)
+		var upcoming := mini(queue.size() - 1, QUEUE_PREVIEW_MAX)
+		for i in upcoming:
+			var pig: Dictionary = queue[i + 1]
+			var small: PixelShooterView = ShooterView.new()
+			small.setup(Gen.PALETTE[int(pig["color"])], int(pig["ammo"]), QUEUE_UPCOMING_RADIUS)
+			small.position = QUEUE_UPCOMING_START + Vector2(float(i) * QUEUE_UPCOMING_STEP, 0.0)
+			shooters_layer.add_child(small)
+	for i in bench.size():
+		if i == hide_bench_idx:
+			continue
+		var pig: Dictionary = bench[i]
+		var view: PixelShooterView = ShooterView.new()
+		view.setup(Gen.PALETTE[int(pig["color"])], int(pig["ammo"]), 42.0)
+		view.position = bench_slot_center(i)
+		shooters_layer.add_child(view)
+
+
+func _toast(text: String) -> void:
+	toast_label.text = text
+	toast_label.modulate.a = 1.0
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(0.9)
+	_toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.3)
+
+
+func _invalid_feedback() -> void:
+	AudioManager.play("invalid")
+	Juice.shake(shooters_layer, 4.0, 0.15)
+
+
+# --- input -----------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if busy or finished or stuck:
+		return
+	var pos := Vector2(-1, -1)
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.device == InputEvent.DEVICE_ID_EMULATION:
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			pos = mb.position
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			pos = st.position
+	if pos.x < 0.0:
+		return
+	_handle_tap(pos)
+
+
+func _handle_tap(screen_pos: Vector2) -> void:
+	# bench slots first
+	var half := BENCH_SLOT_SIZE * 0.5
+	for i in bench.size():
+		var c := bench_slot_center(i)
+		if absf(screen_pos.x - c.x) <= half.x and absf(screen_pos.y - c.y) <= half.y:
+			_try_send_bench(i)
+			return
+	if not queue.is_empty() and screen_pos.distance_to(QUEUE_FRONT_POS) <= QUEUE_FRONT_RADIUS + 10.0:
+		_try_send_queue()
+
+
+func _dry_lap(color: int, ammo: int) -> Dictionary:
+	var dry_c := cells_colors.duplicate()
+	var dry_h := cells_hp.duplicate()
+	var res := Rules.simulate_lap(dry_c, dry_h, size, color, ammo)
+	return {"res": res, "colors": dry_c, "hp": dry_h}
+
+
+func _try_send_queue() -> bool:
+	if busy or finished or stuck or queue.is_empty():
+		return false
+	var pig: Dictionary = queue[0]
+	var dry := _dry_lap(int(pig["color"]), int(pig["ammo"]))
+	var res: Dictionary = dry["res"]
+	if (res["hits"] as Array).is_empty():
+		_invalid_feedback()
+		return false
+	if int(res["ammo_left"]) > 0 and bench.size() >= bench_cap:
+		_toast("Bench full! Use a waiting shooter first.")
+		_invalid_feedback()
+		return false
+	queue.pop_front()
+	taps += 1
+	_commit_lap(pig, dry, "queue", -1, QUEUE_FRONT_POS)
+	return true
+
+
+func _try_send_bench(k: int) -> bool:
+	if busy or finished or stuck or k < 0 or k >= bench.size():
+		return false
+	var pig: Dictionary = bench[k]
+	var dry := _dry_lap(int(pig["color"]), int(pig["ammo"]))
+	var res: Dictionary = dry["res"]
+	if (res["hits"] as Array).is_empty():
+		_invalid_feedback()
+		return false
+	var from_pos := bench_slot_center(k)
+	bench.remove_at(k)
+	taps += 1
+	_commit_lap(pig, dry, "bench", k, from_pos)
+	return true
+
+
+func _commit_lap(pig: Dictionary, dry: Dictionary, _source: String, _bench_idx: int, from_pos: Vector2) -> void:
+	var res: Dictionary = dry["res"]
+	cells_colors = dry["colors"]
+	cells_hp = dry["hp"]
+	var left := int(res["ammo_left"])
+	if left > 0:
+		bench.append({"color": int(pig["color"]), "ammo": left})
+	busy = true
+	_animate_lap(pig, res, left, from_pos)
+
+
+func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2) -> void:
+	var hex: String = Gen.PALETTE[int(pig["color"])]
+	AudioManager.play("send")
+	var hide_idx := bench.size() - 1 if left > 0 else -1
+	_sync_shooters(hide_idx)
+
+	var temp: PixelShooterView = ShooterView.new()
+	temp.setup(hex, int(pig["ammo"]), 46.0)
+	temp.position = from_pos
+	temp.z_index = 20
+	fx_layer.add_child(temp)
+	var tw := temp.create_tween()
+	tw.tween_property(temp, "position", ANCHOR, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	await tw.finished
+
+	var remaining := int(pig["ammo"])
+	var hits: Array = res["hits"]
+	for h in hits:
+		var cell_idx := int(h["cell"])
+		var center: Vector2 = block_centers[cell_idx]
+		remaining -= 1
+		temp.set_ammo(remaining)
+		AudioManager.play("shoot", 1.0 + 0.05 * float(remaining % 3), -4.0)
+		var bolt: PixelBolt = BoltView.new()
+		bolt.setup(hex)
+		bolt.position = ANCHOR
+		bolt.z_index = 25
+		fx_layer.add_child(bolt)
+		var btw := bolt.create_tween()
+		btw.tween_property(bolt, "position", center, 0.09).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		await btw.finished
+		bolt.queue_free()
+		var view: PixelBlockView = block_views[cell_idx]
+		var destroyed := bool(h["destroyed"])
+		view.apply_hit(int(h["hp_after"]), destroyed)
+		if destroyed:
+			cells_alive -= 1
+			AudioManager.play("pop")
+			Juice.dust(fx_layer, center, Color(hex).lightened(0.25))
+		_refresh_progress()
+		await get_tree().create_timer(0.03).timeout
+
+	if left <= 0:
+		AudioManager.play("pop", 0.75, -6.0)
+		var out_tw := temp.create_tween().set_parallel(true)
+		out_tw.tween_property(temp, "scale", Vector2.ZERO, 0.14)
+		out_tw.tween_property(temp, "modulate:a", 0.0, 0.14)
+		await out_tw.finished
+		temp.queue_free()
+	else:
+		var target := bench_slot_center(bench.size() - 1)
+		var ret_tw := temp.create_tween()
+		ret_tw.tween_property(temp, "position", target, 0.20).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD)
+		await ret_tw.finished
+		temp.queue_free()
+		AudioManager.play("place", 1.0, -3.0)
+
+	_sync_shooters()
+	_refresh_exposure()
+	busy = false
+	if cells_alive <= 0:
+		_win()
+	else:
+		_check_stuck()
+
+
+# --- stuck / win ------------------------------------------------------------
+
+func _has_exposed_color(exposed: PackedByteArray, color: int) -> bool:
+	for i in cells_colors.size():
+		if cells_colors[i] == color and exposed[i] == 1:
+			return true
+	return false
+
+
+func _check_stuck() -> void:
+	if finished or stuck or busy or cells_alive <= 0:
+		return
+	var exposed := Rules.compute_exposed(cells_colors, size)
+	for pig in bench:
+		if _has_exposed_color(exposed, int(pig["color"])):
+			return
+	if not queue.is_empty():
+		var front: Dictionary = queue[0]
+		if _has_exposed_color(exposed, int(front["color"])):
+			var dry := _dry_lap(int(front["color"]), int(front["ammo"]))
+			var res: Dictionary = dry["res"]
+			if not (res["hits"] as Array).is_empty():
+				if int(res["ammo_left"]) == 0 or bench.size() < bench_cap:
+					return
+	_set_stuck()
+
+
+func _set_stuck() -> void:
+	if stuck or finished:
+		return
+	stuck = true
+	AudioManager.play("invalid", 0.7)
+	var overlay: Control = StuckOverlay.new()
+	overlay.setup({
+		"game_id": GAME_ID,
+		"message": "No shooter can hit an exposed pixel.",
+		"hint": "Try a different order.",
+	})
+	ui_layer.add_child(overlay)
+
+
+func _win() -> void:
+	if finished:
+		return
+	finished = true
+	elapsed_ms = Time.get_ticks_msec() - start_ms
+	time_label.text = Ui.format_time(elapsed_ms)
+	AudioManager.play("win")
+	Juice.confetti(fx_layer)
+
+	var moves_line := "Moves: %d  -  Par %d" % [taps, par]
+	if taps <= par:
+		moves_line += "  -  PERFECT!"
+	var lines: Array = [moves_line]
+	if mode == "daily":
+		var rec := SaveManager.record_daily_win(GAME_ID, date_string, {"time_ms": elapsed_ms, "taps": taps, "par": par})
+		var streak_text := "Streak: %d" % int(rec["streak"])
+		if bool(rec["new_best"]):
+			streak_text += "  -  NEW BEST!"
+		lines.append(streak_text)
+	else:
+		var new_best := SaveManager.record_practice(GAME_ID, elapsed_ms)
+		var best_text := "Best: %s" % Ui.format_time(SaveManager.practice_best_time_ms(GAME_ID))
+		if new_best:
+			best_text += "  -  NEW BEST!"
+		lines.append(best_text)
+
+	await get_tree().create_timer(0.35).timeout
+	var info := {
+		"game_id": GAME_ID,
+		"mode": mode,
+		"title": "PICTURE CLEARED!",
+		"time_ms": elapsed_ms,
+		"lines": lines,
+	}
+	var overlay: Control = WinOverlay.new()
+	overlay.setup(info)
+	ui_layer.add_child(overlay)
