@@ -1,4 +1,4 @@
 {
-  "rotation": ["bolt_sort", "pipe_rotate"],
+  "rotation": ["bolt_sort", "pipe_rotate", "lights_out"],
   "overrides": {}
 }

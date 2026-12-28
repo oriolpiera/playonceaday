@@ -11,8 +11,8 @@ var _checks := 0
 
 func _initialize() -> void:
 	print("== registry ==")
-	check(Registry.ids() == ["bolt_sort", "pipe_rotate"], "registry ids")
-	check(Registry.has_game("bolt_sort") and Registry.has_game("pipe_rotate"), "has_game true")
+	check(Registry.ids() == ["bolt_sort", "lights_out", "pipe_rotate"], "registry ids")
+	check(Registry.has_game("bolt_sort") and Registry.has_game("pipe_rotate") and Registry.has_game("lights_out"), "has_game true")
 	check(not Registry.has_game("nope"), "has_game false for unknown")
 	for gid in Registry.ids():
 		check(ResourceLoader.exists(Registry.scene_path(gid)), "scene exists for %s" % gid)
@@ -34,13 +34,18 @@ func _initialize() -> void:
 		prev = gid
 		if i == 0:
 			print("  first scheduled date %s -> %s" % [dt, gid])
-	check(seen.size() == 2, "both games appear in the rotation")
+	check(seen.size() == 3, "all three games appear in the rotation")
 
 	print("== seeds ==")
 	for dt in ["2026-12-28", "2026-12-29", "2027-01-01"]:
-		check(Daily.for_date("bolt_sort", dt) != Daily.for_date("pipe_rotate", dt), "seeds differ per game (%s)" % dt)
+		var seeds := {}
+		for gid in Registry.ids():
+			seeds[Daily.for_date(gid, dt)] = true
+		check(seeds.size() == Registry.ids().size(), "seeds differ per game (%s)" % dt)
 		check(Daily.for_date("pipe_rotate", dt) == Daily.for_date("pipe_rotate", dt), "pipe seed stable (%s)" % dt)
 	check(Daily.for_date("bolt_sort", "2026-12-28") == 912738216, "bolt locked seed unchanged")
+	check(Daily.for_date("pipe_rotate", "2026-12-28") == 934964396, "pipe locked seed unchanged")
+	check(Daily.for_date("lights_out", "2026-12-28") == 405155794, "lights locked seed unchanged")
 
 	print("\n%d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

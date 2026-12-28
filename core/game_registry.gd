@@ -13,6 +13,11 @@ const GAMES := {
 		"scene": "res://games/pipe_rotate/pipe_rotate_game.tscn",
 		"practice_difficulty": 2,
 	},
+	"lights_out": {
+		"title": "LIGHTS OUT",
+		"scene": "res://games/lights_out/lights_out_game.tscn",
+		"practice_difficulty": 2,
+	},
 }
 
 
