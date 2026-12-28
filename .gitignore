@@ -1,0 +1,13 @@
+# Godot 4
+.godot/
+/android/
+
+# Exports / builds
+/build/
+*.apk
+*.aab
+*.pck
+
+# OS / editor
+.DS_Store
+*.tmp
