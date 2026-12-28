@@ -23,12 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # v6.0.3+ supports SHA-256 repositories (this repo uses SHA-256 object ids).
+        uses: actions/checkout@v7
         with:
-          # This repo uses SHA-256 object ids. With the default shallow fetch,
-          # checkout@v4 asks the remote for "+<sha256>:refs/tags/<tag>", which
-          # GitHub rejects ("couldn't find remote ref"). Fetching all refs by
-          # refname avoids fetching by raw object id.
+          # Fetch all refs by refname: the default shallow tag fetch asks the
+          # remote for "+<sha256>:refs/tags/<tag>", which GitHub rejects.
           fetch-depth: 0
 
       - name: Check signing secrets
