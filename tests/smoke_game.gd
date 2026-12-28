@@ -3,6 +3,7 @@ extends Node
 ## Run: godot --headless --path . tests/smoke_game.tscn
 ## Plays a full daily puzzle by always tapping a visible screw.
 
+const Gen := preload("res://games/bolt_sort/level_generator.gd")
 const TEST_SAVE := "user://test_progress.json"
 const TEST_DATE := "2001-01-01"
 
@@ -25,10 +26,15 @@ func _ready() -> void:
 	add_child(game)
 	await get_tree().process_frame
 
-	check(game.level["screws"].size() == 15, "daily level has 15 screws")
-	check(game.boxes.size() == 3, "daily opens 3 boxes")
-	check(game.box_queue.size() == 2, "daily starts with 2 locked colours")
-	check(game.screws.size() == 15, "all screws spawned")
+	var cfg: Dictionary = Gen.load_config()
+	var dparams: Dictionary = Gen.difficulty_params(int(cfg["daily_difficulty"]))
+	var expected_colors: int = int(dparams["colors"])
+	var expected_open: int = int(dparams["open_boxes"])
+	var expected_screws: int = expected_colors * int(cfg["capacity"])
+	check(game.level["screws"].size() == expected_screws, "daily level has %d screws" % expected_screws)
+	check(game.boxes.size() == expected_open, "daily opens %d boxes" % expected_open)
+	check(game.box_queue.size() == expected_colors - expected_open, "daily starts with %d locked colours" % (expected_colors - expected_open))
+	check(game.screws.size() == expected_screws, "all screws spawned")
 
 	# tapping a visible screw whose colour is locked must do nothing
 	var locked_tested := false
@@ -49,7 +55,7 @@ func _ready() -> void:
 	for hex in game.boxes:
 		seen_colors[hex] = true
 	var taps := 0
-	var deadline := Time.get_ticks_msec() + 20000
+	var deadline := Time.get_ticks_msec() + 45000
 	while not game.finished and Time.get_ticks_msec() < deadline:
 		if game.screws_left <= 0:
 			break
@@ -70,16 +76,16 @@ func _ready() -> void:
 	if not game.finished:
 		await get_tree().create_timer(2.0).timeout
 
-	check(taps == 15, "tapped 15 screws (got %d)" % taps)
+	check(taps == expected_screws, "tapped %d screws (got %d)" % [expected_screws, taps])
 	check(game.finished, "game finished")
-	check(seen_colors.size() == 5, "all 5 colours were unlocked over the run (saw %d)" % seen_colors.size())
+	check(seen_colors.size() == expected_colors, "all %d colours were unlocked over the run (saw %d)" % [expected_colors, seen_colors.size()])
 	check(game.screws_left == 0, "no screws left")
 	for hex in game.box_filled:
 		check(int(game.box_filled[hex]) == 3, "box %s full" % hex)
 
 	var saved := SaveManager.get_daily_result("bolt_sort", TEST_DATE)
 	check(not saved.is_empty(), "daily result saved")
-	check(int(saved.get("taps", 0)) == 15, "saved taps == 15")
+	check(int(saved.get("taps", 0)) == expected_screws, "saved taps == %d" % expected_screws)
 	check(SaveManager.current_streak("bolt_sort", TEST_DATE) == 1, "streak is 1 after first daily")
 	check(SaveManager.is_daily_done("bolt_sort", TEST_DATE), "daily marked done")
 	# per-game isolation: another game is unaffected by bolt_sort's daily

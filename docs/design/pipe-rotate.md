@@ -58,8 +58,8 @@ efficiency (moves vs par), like a Wordle-style daily metric.
 |---:|---:|---:|---:|---:|
 | 1 | 4 | 16 | 16 | 1 |
 | 2 | 5 | 25 | 31–44 | 2 |
-| 3 | 6 | 36 | 46–64 (daily) | 2 |
-| 4 | 7 | 49 | 86–122 | 3 |
+| 3 | 6 | 36 | 58–85 (practice default) | 3 |
+| 4 | 7 | 49 | 86–122 (daily default) | 3 |
 | 5 | 8 | 64 | 112–144 | 3 |
 
 ## 5. Shared core extraction (what game #2 forced)

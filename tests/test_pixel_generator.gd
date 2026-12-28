@@ -86,21 +86,21 @@ func test_exposure() -> void:
 
 func test_determinism() -> void:
 	print("== pixel determinism ==")
-	for d in range(1, 6):
+	for d in range(1, 7):
 		for s in [0, 1, 42, 20261228, 0x7fffffff]:
 			var a := Gen.generate(s, d)
 			var b := Gen.generate(s, d)
 			check(JSON.stringify(a) == JSON.stringify(b), "same seed+difficulty identical (seed=%d d=%d)" % [s, d])
 	check(JSON.stringify(Gen.generate(111, 3)) != JSON.stringify(Gen.generate(112, 3)), "different seeds differ")
 	check(JSON.stringify(Gen.generate(5, 0)) == JSON.stringify(Gen.generate(5, 1)), "difficulty clamped low")
-	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 5)), "difficulty clamped high")
+	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 6)), "difficulty clamped high")
 
 
 func test_invariants() -> void:
 	print("== pixel invariants ==")
-	var sizes := {1: 4, 2: 5, 3: 5, 4: 6, 5: 6}
-	var cols := {1: 3, 2: 4, 3: 4, 4: 4, 5: 5}
-	for d in range(1, 6):
+	var sizes := {1: 4, 2: 5, 3: 5, 4: 6, 5: 6, 6: 7}
+	var cols := {1: 3, 2: 4, 3: 4, 4: 4, 5: 5, 6: 5}
+	for d in range(1, 7):
 		var lvl := Gen.generate(4242, d)
 		check(str(lvl["game"]) == "pixel_pop", "game id")
 		check(int(lvl["size"]) == int(sizes[d]), "d=%d size" % d)
@@ -112,7 +112,8 @@ func test_invariants() -> void:
 		# JSON roundtrip keeps everything valid
 		var parsed: Variant = JSON.parse_string(JSON.stringify(lvl))
 		check(parsed is Dictionary and Validator.validate(parsed)["ok"], "d=%d valid after JSON roundtrip" % d)
-		if d >= 4:
+		var params := Gen.difficulty_params(d)
+		if float(params["hard_fraction"]) > 0.0:
 			var hard := 0
 			for h in lvl["hp"]:
 				if int(h) == 2:
@@ -151,8 +152,8 @@ func test_rejects_bad_levels() -> void:
 
 
 func test_sweep() -> void:
-	print("== pixel sweep: %d seeds x 5 difficulties ==" % SEEDS_PER_DIFFICULTY)
-	for d in range(1, 6):
+	print("== pixel sweep: %d seeds x 6 difficulties ==" % SEEDS_PER_DIFFICULTY)
+	for d in range(1, 7):
 		var t0 := Time.get_ticks_msec()
 		var bad := 0
 		var min_par := 9999
@@ -176,11 +177,15 @@ func test_sweep() -> void:
 
 
 func test_daily() -> void:
-	print("== pixel daily (100 dates) ==")
+	var daily_d: int = int(Gen.load_config()["daily_difficulty"])
+	var dp := Gen.difficulty_params(daily_d)
+	var exp_size: int = int(dp["size"])
+	var exp_colors: int = int(dp["colors"])
+	print("== pixel daily (100 dates, difficulty %d, %dx%d, %d colours) ==" % [daily_d, exp_size, exp_size, exp_colors])
 	for i in 100:
 		var dt := "2026-%02d-%02d" % [1 + i / 28, 1 + i % 28]
 		var seed_value: int = Daily.for_date("pixel_pop", dt)
-		var lvl: Dictionary = Gen.generate(seed_value, 3)
-		check(int(lvl["size"]) == 5 and int(lvl["colors"]) == 4, "daily 5x5 4 colours (%s)" % dt)
+		var lvl: Dictionary = Gen.generate(seed_value, daily_d)
+		check(int(lvl["size"]) == exp_size and int(lvl["colors"]) == exp_colors, "daily %dx%d %d colours (%s)" % [exp_size, exp_size, exp_colors, dt])
 		check(Validator.validate(lvl)["ok"], "daily pixel level valid (%s)" % dt)
 	print("  pixel seed 2026-12-28 = %d" % Daily.for_date("pixel_pop", "2026-12-28"))

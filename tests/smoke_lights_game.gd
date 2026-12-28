@@ -3,6 +3,7 @@ extends Node
 ## Run: godot --headless --path . tests/smoke_lights_game.tscn
 
 const Solver := preload("res://games/lights_out/light_solver.gd")
+const Gen := preload("res://games/lights_out/lights_generator.gd")
 const TEST_SAVE := "user://test_lights_progress.json"
 const TEST_DATE := "2001-01-01"
 const LIGHTS_SCENE := "res://games/lights_out/lights_out_game.tscn"
@@ -27,11 +28,14 @@ func _ready() -> void:
 	add_child(game)
 	await get_tree().process_frame
 
-	check(game.size == 5 and game.tiles.size() == 25, "daily is 5x5 (25 tiles)")
+	var dp := Gen.difficulty_params(int(Gen.load_config()["daily_difficulty"]))
+	var exp_size: int = int(dp["size"])
+	var exp_cells: int = exp_size * exp_size
+	check(game.size == exp_size and game.tiles.size() == exp_cells, "daily is %dx%d (%d tiles)" % [exp_size, exp_size, exp_cells])
 	check(game.par > 0, "par is positive")
 	check(not game.finished, "not finished at start")
 	var initial_lit: int = Solver.lit_count(int(game.state))
-	check(initial_lit > 0 and initial_lit < 25, "starts with some lights on (%d)" % initial_lit)
+	check(initial_lit > 0 and initial_lit < exp_cells, "starts with some lights on (%d)" % initial_lit)
 
 	var solution := Solver.solve_cells(int(game.state), int(game.size))
 	check(solution.size() == game.par, "optimal solution size equals par")
@@ -40,7 +44,7 @@ func _ready() -> void:
 	check(int(game.state) == 0, "state is zero after optimal presses")
 	check(game.taps == game.par, "taps equals par (%d)" % game.taps)
 	check(game.finished, "game finished")
-	check(game.progress_label.text == "Lit: 0 / 25", "progress label shows 0 lit (%s)" % game.progress_label.text)
+	check(game.progress_label.text == "Lit: 0 / %d" % exp_cells, "progress label shows 0 lit (%s)" % game.progress_label.text)
 
 	await get_tree().create_timer(0.7).timeout
 	check(_has_overlay(game, "win_overlay.gd"), "win overlay shown")

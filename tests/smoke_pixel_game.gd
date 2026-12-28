@@ -3,6 +3,7 @@ extends Node
 ## Run: godot --headless --path . tests/smoke_pixel_game.tscn
 ## Uses Engine.time_scale to make lap animations fast.
 
+const Gen := preload("res://games/pixel_pop/pixel_generator.gd")
 const TEST_SAVE := "user://test_pixel_progress.json"
 const TEST_DATE := "2001-01-01"
 const PIXEL_SCENE := "res://games/pixel_pop/pixel_pop_game.tscn"
@@ -28,7 +29,10 @@ func _ready() -> void:
 	add_child(game)
 	await get_tree().process_frame
 
-	check(game.size == 5 and game.cells_alive == 25, "daily is 5x5 (25 pixels)")
+	var dp := Gen.difficulty_params(int(Gen.load_config()["daily_difficulty"]))
+	var exp_size: int = int(dp["size"])
+	var exp_cells: int = exp_size * exp_size
+	check(game.size == exp_size and game.cells_alive == exp_cells, "daily is %dx%d (%d pixels)" % [exp_size, exp_size, exp_cells])
 	check(game.bench_cap == 5, "bench capacity 5")
 	check(game.bench.is_empty(), "bench starts empty")
 	check(game.queue.size() == (game.level["pigs"] as Array).size(), "queue holds all pigs")

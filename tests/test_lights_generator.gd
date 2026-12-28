@@ -19,6 +19,7 @@ func _initialize() -> void:
 	test_solver_vs_bfs(4)
 	test_solver_consistency(5)
 	test_solver_consistency(6)
+	test_solver_consistency(7)
 	test_determinism()
 	test_invariants()
 	test_rejects_bad_levels()
@@ -109,20 +110,20 @@ func _random_bits(rng: RandomNumberGenerator, bits: int) -> int:
 
 func test_determinism() -> void:
 	print("== lights determinism ==")
-	for d in range(1, 6):
+	for d in range(1, 7):
 		for s in [0, 1, 42, 20261228, 0x7fffffff]:
 			var a := Gen.generate(s, d)
 			var b := Gen.generate(s, d)
 			check(JSON.stringify(a) == JSON.stringify(b), "same seed+difficulty identical (seed=%d d=%d)" % [s, d])
 	check(JSON.stringify(Gen.generate(111, 3)) != JSON.stringify(Gen.generate(112, 3)), "different seeds differ")
 	check(JSON.stringify(Gen.generate(5, 0)) == JSON.stringify(Gen.generate(5, 1)), "difficulty clamped low")
-	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 5)), "difficulty clamped high")
+	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 6)), "difficulty clamped high")
 
 
 func test_invariants() -> void:
 	print("== lights invariants ==")
-	var sizes := {1: 4, 2: 5, 3: 5, 4: 6, 5: 6}
-	for d in range(1, 6):
+	var sizes := {1: 4, 2: 5, 3: 6, 4: 6, 5: 7, 6: 7}
+	for d in range(1, 7):
 		var lvl := Gen.generate(4242, d)
 		check(str(lvl["game"]) == "lights_out", "game id")
 		check(int(lvl["size"]) == int(sizes[d]), "d=%d size" % d)
@@ -130,7 +131,7 @@ func test_invariants() -> void:
 		check(int(lvl["par"]) >= 1 and int(lvl["par"]) <= int(params["scramble_max"]), "d=%d par in 1..scramble_max" % d)
 		var res := Validator.validate(lvl)
 		check(res["ok"], "d=%d valid: %s" % [d, str(res["errors"])])
-		# state survives JSON roundtrip (36-bit state stays exact)
+		# state survives JSON roundtrip
 		var parsed: Variant = JSON.parse_string(JSON.stringify(lvl))
 		check(parsed is Dictionary and Validator.validate(parsed)["ok"], "d=%d valid after JSON roundtrip" % d)
 
@@ -151,8 +152,8 @@ func test_rejects_bad_levels() -> void:
 	check(not Validator.validate(wrong_game)["ok"], "wrong game id rejected")
 
 	var too_big: Dictionary = JSON.parse_string(JSON.stringify(base))
-	too_big["size"] = 7
-	check(not Validator.validate(too_big)["ok"], "size 7 rejected")
+	too_big["size"] = 8
+	check(not Validator.validate(too_big)["ok"], "size 8 rejected")
 
 	# an unsolvable state on 5x5 (dim nullspace -> many unreachable states)
 	var unsolvable_level := {
@@ -170,8 +171,8 @@ func _find_unsolvable(n: int) -> int:
 
 
 func test_sweep() -> void:
-	print("== lights sweep: %d seeds x 5 difficulties ==" % SEEDS_PER_DIFFICULTY)
-	for d in range(1, 6):
+	print("== lights sweep: %d seeds x 6 difficulties ==" % SEEDS_PER_DIFFICULTY)
+	for d in range(1, 7):
 		var t0 := Time.get_ticks_msec()
 		var bad := 0
 		var min_par := 999
@@ -196,11 +197,14 @@ func test_sweep() -> void:
 
 
 func test_daily() -> void:
-	print("== lights daily (100 dates) ==")
+	var daily_d: int = int(Gen.load_config()["daily_difficulty"])
+	var dp := Gen.difficulty_params(daily_d)
+	var exp_size: int = int(dp["size"])
+	print("== lights daily (100 dates, difficulty %d, %dx%d) ==" % [daily_d, exp_size, exp_size])
 	for i in 100:
 		var dt := "2026-%02d-%02d" % [1 + i / 28, 1 + i % 28]
 		var seed_value: int = Daily.for_date("lights_out", dt)
-		var lvl: Dictionary = Gen.generate(seed_value, 3)
-		check(int(lvl["size"]) == 5, "daily 5x5 (%s)" % dt)
+		var lvl: Dictionary = Gen.generate(seed_value, daily_d)
+		check(int(lvl["size"]) == exp_size, "daily %dx%d (%s)" % [exp_size, exp_size, dt])
 		check(Validator.validate(lvl)["ok"], "daily lights level valid (%s)" % dt)
 	print("  lights seed 2026-12-28 = %d" % Daily.for_date("lights_out", "2026-12-28"))

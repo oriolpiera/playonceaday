@@ -46,11 +46,11 @@ func test_determinism() -> void:
 	var l1 := Gen.generate(999, 1)
 	var l6 := Gen.generate(999, 6)
 	check(int(l1["screws"].size()) == 9, "difficulty 1 -> 9 screws")
-	check(int(l6["screws"].size()) == 24, "difficulty 6 -> 24 screws")
+	check(int(l6["screws"].size()) == 30, "difficulty 6 -> 30 screws")
 	check(l1["boxes"].size() == 3, "difficulty 1 -> 3 boxes")
-	check(l6["boxes"].size() == 8, "difficulty 6 -> 8 boxes")
+	check(l6["boxes"].size() == 10, "difficulty 6 -> 10 boxes")
 	check(int(l1["open_boxes"]) == 3, "difficulty 1 opens all 3 boxes (tutorial)")
-	check(int(l6["open_boxes"]) == 4, "difficulty 6 opens 4 of 8 boxes")
+	check(int(l6["open_boxes"]) == 5, "difficulty 6 opens 5 of 10 boxes")
 	for d in range(1, 7):
 		var lvl := Gen.generate(4242, d)
 		var cfg: Dictionary = Gen.difficulty_params(d)
@@ -119,17 +119,20 @@ func test_json_roundtrip() -> void:
 
 
 func test_invariants_detailed() -> void:
-	print("== invariants (daily difficulty 3, 100 dates) ==")
+	var daily_d: int = int(Gen.load_config()["daily_difficulty"])
+	var dp := Gen.difficulty_params(daily_d)
+	var cap := int(Gen.load_config()["capacity"])
+	var exp_colors: int = int(dp["colors"])
+	print("== invariants (daily difficulty %d, 100 dates) ==" % daily_d)
 	var plates_hist := {}
 	for i in 100:
 		var dt := "2026-%02d-%02d" % [1 + i / 28, 1 + i % 28]
-		var level := Gen.generate(Daily.for_date("bolt_sort", dt), 3)
-		check(level["screws"].size() == 15, "daily has 15 screws (%s)" % dt)
-		check(level["boxes"].size() == 5, "daily has 5 boxes (%s)" % dt)
-		check(int(level["open_boxes"]) == 3, "daily opens 3 of 5 boxes (%s)" % dt)
+		var level := Gen.generate(Daily.for_date("bolt_sort", dt), daily_d)
+		check(level["screws"].size() == exp_colors * cap, "daily has %d screws (%s)" % [exp_colors * cap, dt])
+		check(level["boxes"].size() == exp_colors, "daily has %d boxes (%s)" % [exp_colors, dt])
+		check(int(level["open_boxes"]) == int(dp["open_boxes"]), "daily opens configured boxes (%s)" % dt)
 		var plates: int = level["plates"].size()
 		plates_hist[plates] = int(plates_hist.get(plates, 0)) + 1
-		check(plates >= 4 and plates <= 7, "daily plates in 4..7 (%s got %d)" % [dt, plates])
-		# every screw position on a grid-ish unique location
+		check(plates >= int(dp["plates_base"]) and plates <= int(dp["plates_base"]) + int(dp["plates_jitter"]), "daily plates in configured range (%s got %d)" % [dt, plates])
 		check(Validator.validate(level)["ok"], "daily level valid (%s)" % dt)
 	print("  daily plates histogram: %s" % str(plates_hist))

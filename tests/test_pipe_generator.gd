@@ -103,10 +103,13 @@ func test_sweep() -> void:
 
 func test_daily() -> void:
 	print("== pipe daily (100 dates) ==")
+	var daily_d: int = int(Gen.load_config()["daily_difficulty"])
+	var dp := Gen.difficulty_params(daily_d)
 	for i in 100:
 		var dt := "2026-%02d-%02d" % [1 + i / 28, 1 + i % 28]
 		var seed_value: int = Daily.for_date("pipe_rotate", dt)
-		var lvl: Dictionary = Gen.generate(seed_value, 3)
-		check(int(lvl["size"]) == 6 and (lvl["tiles"] as Array).size() == 36, "daily 6x6 (%s)" % dt)
+		var lvl: Dictionary = Gen.generate(seed_value, daily_d)
+		var exp_size: int = int(dp["size"])
+		check(int(lvl["size"]) == exp_size and (lvl["tiles"] as Array).size() == exp_size * exp_size, "daily %dx%d (%s)" % [exp_size, exp_size, dt])
 		check(Validator.validate(lvl)["ok"], "daily pipe level valid (%s)" % dt)
 	print("  pipe seed 2026-12-28 = %d" % Daily.for_date("pipe_rotate", "2026-12-28"))

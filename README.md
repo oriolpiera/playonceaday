@@ -7,6 +7,16 @@ selector: Default (each game's own daily/practice levels) or a global Level 1..6
 (clamped to each game's max). The choice is persisted in `progress.json` (`settings.difficulty`)
 and applies to daily and practice; changing it in a game restarts the current board.
 
+Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain quick warm-ups):
+
+| Game | Daily default | Practice default | Daily board |
+|---|---:|---:|---|
+| Bolt Sort | 6 | 5 | 30 screws, 10 colours, 5 of 10 boxes open, 10–12 plates |
+| Pipe Rotate | 4 | 3 | 7x7 (par ~86–122) / practice 6x6 (par ~58–85) |
+| Lights Out | 4 | 4 | 6x6, par ~12–18 |
+| Pixel Pop | 4 | 4 | 6x6, 4 colours, 20% hard pixels |
+| Sand Sort | 4 | 4 | 12 buckets (4x3), 48 blocks, 7 columns |
+
 - Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`
 - Games:
   - **Bolt Sort** — screw sort with locked colour boxes until a box completes (can get stuck).

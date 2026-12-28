@@ -68,9 +68,10 @@ of their own colour, layers peel from the outside in, waiting bench capacity cre
 |---:|---:|---:|---:|---:|---:|
 | 1 | 4 | 3 | 0 | 4–11 | 4–11 |
 | 2 | 5 | 4 | 0 | 6–15 | 7–15 |
-| 3 | 5 | 4 | 0 (daily) | 6–15 | 6–16 |
-| 4 | 6 | 4 | 15% | 10–22 | 11–23 |
-| 5 | 6 | 5 | 25% | 12–23 | 12–24 |
+| 3 | 5 | 4 | 10% | 7–16 | 8–17 |
+| 4 | 6 | 4 | 20% (daily + practice default) | 10–21 | 11–21 |
+| 5 | 6 | 5 | 30% | 12–23 | 12–24 |
+| 6 | 7 | 5 | 25% | 15–28 | 16–30 |
 
 Config: `data/pixel_pop/difficulty.json` (`bench_capacity`, `max_ammo`, `max_extra`, `bench_extra_chance`).
 

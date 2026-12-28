@@ -50,11 +50,12 @@ of lights and the goal is all-off. No fail state; efficiency = moves vs exact pa
 
 | d | size | scramble | par range (measured) | target time |
 |---:|---:|---:|---:|---|
-| 1 | 4 | 3–4 | 3–4 | 20–40 s |
-| 2 | 5 | 4–6 | 4–6 | 30–60 s |
-| 3 | 5 | 6–9 | 6–9 (daily) | 45–90 s |
-| 4 | 6 | 6–10 | 6–10 | 60–150 s |
-| 5 | 6 | 10–16 | 10–16 | 2–3 min |
+| 1 | 4 | 3–4 | 3–4 | ~20 s |
+| 2 | 5 | 4–7 | 4–7 | ~45 s |
+| 3 | 6 | 8–12 | 8–12 | ~1 min |
+| 4 | 6 | 12–18 | 12–18 (daily + practice default) | 1.5–2.5 min |
+| 5 | 7 | 12–20 | 12–20 | 2–3 min |
+| 6 | 7 | 20–28 | 20–28 | 2.5–4 min |
 
 ## 5. Verification
 

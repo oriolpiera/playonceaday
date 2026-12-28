@@ -3,6 +3,7 @@ extends Node
 ## Run: godot --headless --path . tests/smoke_sand_game.tscn
 
 const Rules := preload("res://games/sand_sort/sand_rules.gd")
+const Gen := preload("res://games/sand_sort/sand_generator.gd")
 const TEST_SAVE := "user://test_sand_progress.json"
 const TEST_DATE := "2001-01-01"
 const SAND_SCENE := "res://games/sand_sort/sand_sort_game.tscn"
@@ -28,15 +29,20 @@ func _ready() -> void:
 	add_child(game)
 	await get_tree().process_frame
 
-	check(game.total_buckets == 9, "daily has 9 buckets")
-	check(game.board_remaining == 9, "9 buckets on the board")
-	check(game.bucket_holder_count() == 9 if game.has_method("bucket_holder_count") else game.bucket_views.size() == 9, "9 bucket views")
-	check(game.capacity == 4 and game.conveyor_cap == 5, "capacity 4, conveyor 5")
-	check(game.columns_logic.size() == 6, "6 sand columns")
+	var cfg := Gen.load_config()
+	var dp := Gen.difficulty_params(int(cfg["daily_difficulty"]))
+	var exp_buckets: int = int(dp["colors"]) * int(dp["per_color"])
+	var exp_cap: int = int(dp["capacity"])
+	var exp_cols: int = int(dp["columns"])
+	check(game.total_buckets == exp_buckets, "daily has %d buckets" % exp_buckets)
+	check(game.board_remaining == exp_buckets, "%d buckets on the board" % exp_buckets)
+	check(game.bucket_views.size() == exp_buckets, "%d bucket views" % exp_buckets)
+	check(game.capacity == exp_cap and game.conveyor_cap == int(cfg["conveyor_capacity"]), "capacity %d, conveyor %d" % [exp_cap, int(cfg["conveyor_capacity"])])
+	check(game.columns_logic.size() == exp_cols, "%d sand columns" % exp_cols)
 	check(game.conveyor_logic.is_empty(), "conveyor starts empty")
 
 	var solution: Array = game.level["solution"]
-	check(solution.size() == 9, "solution sends all 9 buckets")
+	check(solution.size() == exp_buckets, "solution sends all %d buckets" % exp_buckets)
 	for idx in solution:
 		var accepted: bool = game._try_send_bucket(int(idx))
 		check(accepted, "solution bucket %d accepted" % int(idx))
@@ -45,7 +51,7 @@ func _ready() -> void:
 	check(game.board_remaining == 0, "board empty")
 	check(game.conveyor_logic.is_empty(), "conveyor empty")
 	check(Rules.columns_empty(game.columns_logic), "all sand collected")
-	check(game.sends == 9, "9 sends")
+	check(game.sends == exp_buckets, "%d sends" % exp_buckets)
 	# input after finish ignored
 	var sends_before: int = game.sends
 	check(not game._try_send_bucket(0), "send after finish rejected")
@@ -55,7 +61,7 @@ func _ready() -> void:
 	check(_has_overlay(game, "win_overlay.gd"), "win overlay shown")
 	var saved := SaveManager.get_daily_result("sand_sort", TEST_DATE)
 	check(not saved.is_empty(), "sand daily result saved")
-	check(int(saved.get("buckets", 0)) == 9, "buckets saved")
+	check(int(saved.get("buckets", 0)) == exp_buckets, "buckets saved")
 	check(SaveManager.current_streak("sand_sort", TEST_DATE) == 1, "sand streak is 1")
 	check(not SaveManager.is_daily_done("bolt_sort", TEST_DATE), "bolt_sort untouched")
 	check(not SaveManager.is_daily_done("pixel_pop", TEST_DATE), "pixel_pop untouched")

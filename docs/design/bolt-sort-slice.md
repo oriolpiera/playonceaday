@@ -106,14 +106,15 @@ memoisation on the bitmask.
 
 | d | colours | open boxes | screws | plates | target time |
 |---:|---:|---:|---:|---:|---|
-| 1 | 3 | 3 (tutorial, no locks) | 9  | 3    | 45–75 s |
-| 2 | 4 | 3 | 12 | 4–5  | 60–90 s |
-| 3 | 5 | 3 | 15 | 5–6  | 90–150 s (daily) |
-| 4 | 6 | 3 | 18 | 6–7  | 2–3 min |
-| 5 | 7 | 4 | 21 | 7–8  | 2.5–3.5 min |
-| 6+| 8 | 4 | 24 | 8–10 | 3–4 min (cap) |
+| 1 | 3 | 3 (tutorial, no locks) | 9  | 3    | ~30 s |
+| 2 | 4 | 3 | 12 | 4–5  | ~45 s |
+| 3 | 6 | 4 | 18 | 6–7  | ~1 min |
+| 4 | 7 | 4 | 21 | 8–9  | ~1.5 min |
+| 5 | 8 | 4 | 24 | 9–11 | ~2 min (practice default) |
+| 6 | 10 | 5 | 30 | 10–12 | ~2.5–3 min (daily default) |
 
-Plates formula: `P = min(3 + floor(d * 1.1), 10)`, jittered ±1 from RNG, always `P ≤ S`.
+Table lives in `data/bolt_sort/difficulty.json` (10-colour palette). Defaults were
+recalibrated so daily and practice sit in the 1–3 minute range.
 
 ## 6. Flow & UX (portrait, 1080×1920 base)
 

@@ -7,27 +7,27 @@ const GAMES := {
 	"bolt_sort": {
 		"title": "BOLT SORT",
 		"scene": "res://games/bolt_sort/bolt_sort_game.tscn",
-		"practice_difficulty": 2,
+		"practice_difficulty": 5,
 	},
 	"pipe_rotate": {
 		"title": "PIPE ROTATE",
 		"scene": "res://games/pipe_rotate/pipe_rotate_game.tscn",
-		"practice_difficulty": 2,
+		"practice_difficulty": 3,
 	},
 	"lights_out": {
 		"title": "LIGHTS OUT",
 		"scene": "res://games/lights_out/lights_out_game.tscn",
-		"practice_difficulty": 2,
+		"practice_difficulty": 4,
 	},
 	"pixel_pop": {
 		"title": "PIXEL POP",
 		"scene": "res://games/pixel_pop/pixel_pop_game.tscn",
-		"practice_difficulty": 2,
+		"practice_difficulty": 4,
 	},
 	"sand_sort": {
 		"title": "SAND SORT",
 		"scene": "res://games/sand_sort/sand_sort_game.tscn",
-		"practice_difficulty": 2,
+		"practice_difficulty": 4,
 	},
 }
 

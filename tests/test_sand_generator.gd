@@ -71,14 +71,14 @@ func test_rules() -> void:
 
 func test_determinism() -> void:
 	print("== sand determinism ==")
-	for d in range(1, 6):
+	for d in range(1, 7):
 		for s in [0, 1, 42, 20261228, 0x7fffffff]:
 			var a := Gen.generate(s, d)
 			var b := Gen.generate(s, d)
 			check(JSON.stringify(a) == JSON.stringify(b), "same seed+difficulty identical (seed=%d d=%d)" % [s, d])
 	check(JSON.stringify(Gen.generate(111, 3)) != JSON.stringify(Gen.generate(112, 3)), "different seeds differ")
 	check(JSON.stringify(Gen.generate(5, 0)) == JSON.stringify(Gen.generate(5, 1)), "difficulty clamped low")
-	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 5)), "difficulty clamped high")
+	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 6)), "difficulty clamped high")
 
 
 func test_invariants() -> void:
@@ -87,10 +87,11 @@ func test_invariants() -> void:
 		1: {"colors": 2, "cap": 3, "buckets": 4, "cols": 4},
 		2: {"colors": 3, "cap": 3, "buckets": 6, "cols": 5},
 		3: {"colors": 3, "cap": 4, "buckets": 9, "cols": 6},
-		4: {"colors": 4, "cap": 3, "buckets": 8, "cols": 6},
-		5: {"colors": 4, "cap": 5, "buckets": 8, "cols": 6},
+		4: {"colors": 4, "cap": 4, "buckets": 12, "cols": 7},
+		5: {"colors": 4, "cap": 5, "buckets": 12, "cols": 7},
+		6: {"colors": 5, "cap": 4, "buckets": 15, "cols": 8},
 	}
-	for d in range(1, 6):
+	for d in range(1, 7):
 		var lvl := Gen.generate(4242, d)
 		var e: Dictionary = expect[d]
 		check(str(lvl["game"]) == "sand_sort", "game id")
@@ -158,8 +159,8 @@ func test_rejects_bad_levels() -> void:
 
 
 func test_sweep() -> void:
-	print("== sand sweep: %d seeds x 5 difficulties ==" % SEEDS_PER_DIFFICULTY)
-	for d in range(1, 6):
+	print("== sand sweep: %d seeds x 6 difficulties ==" % SEEDS_PER_DIFFICULTY)
+	for d in range(1, 7):
 		var t0 := Time.get_ticks_msec()
 		var bad := 0
 		var max_h := 0
@@ -189,11 +190,14 @@ func test_sweep() -> void:
 
 
 func test_daily() -> void:
-	print("== sand daily (50 dates) ==")
+	var daily_d: int = int(Gen.load_config()["daily_difficulty"])
+	var dp := Gen.difficulty_params(daily_d)
+	var exp_buckets: int = int(dp["colors"]) * int(dp["per_color"])
+	print("== sand daily (50 dates, difficulty %d, %d buckets) ==" % [daily_d, exp_buckets])
 	for i in 50:
 		var dt := "2026-%02d-%02d" % [1 + i / 28, 1 + i % 28]
 		var seed_value: int = Daily.for_date("sand_sort", dt)
-		var lvl: Dictionary = Gen.generate(seed_value, 3)
-		check((lvl["buckets"] as Array).size() == 9, "daily 9 buckets (%s)" % dt)
+		var lvl: Dictionary = Gen.generate(seed_value, daily_d)
+		check((lvl["buckets"] as Array).size() == exp_buckets, "daily %d buckets (%s)" % [exp_buckets, dt])
 		check(Validator.validate(lvl)["ok"], "daily sand level valid (%s)" % dt)
 	print("  sand seed 2026-12-28 = %d" % Daily.for_date("sand_sort", "2026-12-28"))

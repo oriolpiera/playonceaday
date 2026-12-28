@@ -27,6 +27,7 @@ const DIFFICULTY_PATH := "res://data/bolt_sort/difficulty.json"
 const PALETTE := [
 	"#e74c3c", "#3498db", "#2ecc71", "#f1c40f",
 	"#9b59b6", "#e67e22", "#ff5fa2", "#00b8d4",
+	"#f5f5f5", "#a16207",
 ]
 
 static var _config: Dictionary = {}

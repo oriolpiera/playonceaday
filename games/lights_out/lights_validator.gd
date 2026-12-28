@@ -17,8 +17,8 @@ static func validate(level: Dictionary) -> Dictionary:
 	if str(level["game"]) != "lights_out":
 		errors.append("wrong game id: %s" % str(level["game"]))
 	var size := int(level["size"])
-	if size < 2 or size > 6:
-		errors.append("size out of range (2..6): %d" % size)
+	if size < 2 or size > 7:
+		errors.append("size out of range (2..7): %d" % size)
 		return {"ok": false, "errors": errors}
 	var m := size * size
 	var state := int(level["state"])

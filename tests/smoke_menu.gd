@@ -40,8 +40,13 @@ func _ready() -> void:
 	check(Registry.resolve_difficulty("pipe_rotate", "daily", 4) == 4, "pipe daily override 4")
 	check(Registry.resolve_difficulty("bolt_sort", "daily", 6) == 6, "bolt supports level 6")
 	check(Registry.resolve_difficulty("pipe_rotate", "practice", 6) == 5, "pipe clamps level 6 to 5")
-	check(Registry.resolve_difficulty("lights_out", "daily", 0) == 3, "default daily level 3")
-	check(Registry.resolve_difficulty("lights_out", "practice", 0) == 2, "default practice level 2")
+	check(Registry.resolve_difficulty("lights_out", "daily", 0) == 4, "lights default daily level 4")
+	check(Registry.resolve_difficulty("lights_out", "practice", 0) == 4, "lights default practice level 4")
+	check(Registry.resolve_difficulty("bolt_sort", "practice", 0) == 5, "bolt default practice level 5")
+	check(Registry.resolve_difficulty("pipe_rotate", "daily", 0) == 4, "pipe default daily level 4")
+	check(Registry.resolve_difficulty("pipe_rotate", "practice", 0) == 3, "pipe default practice level 3")
+	check(Registry.resolve_difficulty("pixel_pop", "daily", 0) == 4, "pixel default daily level 4")
+	check(Registry.resolve_difficulty("sand_sort", "daily", 0) == 4, "sand default daily level 4")
 
 	# a daily game controller honours GameSession.difficulty
 	GameSession.game_id = "sand_sort"

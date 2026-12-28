@@ -20,8 +20,8 @@ static func validate(level: Dictionary) -> Dictionary:
 	var cfg := Gen.load_config()
 	var max_ammo := int(cfg["max_ammo"])
 	var n := int(level["size"])
-	if n < 3 or n > 6:
-		errors.append("size out of range (3..6): %d" % n)
+	if n < 3 or n > 7:
+		errors.append("size out of range (3..7): %d" % n)
 		return {"ok": false, "errors": errors}
 	var m := n * n
 	var color_count := int(level["colors"])

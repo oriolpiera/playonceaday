@@ -2,6 +2,7 @@ extends Node
 ## Headless end-to-end smoke test of Pipe Rotate.
 ## Run: godot --headless --path . tests/smoke_pipe_game.tscn
 
+const Gen := preload("res://games/pipe_rotate/pipe_generator.gd")
 const TEST_SAVE := "user://test_pipe_progress.json"
 const TEST_DATE := "2001-01-01"
 const PIPE_SCENE := "res://games/pipe_rotate/pipe_rotate_game.tscn"
@@ -26,17 +27,20 @@ func _ready() -> void:
 	add_child(game)
 	await get_tree().process_frame
 
-	check(game.size == 6 and game.tiles.size() == 36, "daily is 6x6 (36 tiles)")
+	var dp := Gen.difficulty_params(int(Gen.load_config()["daily_difficulty"]))
+	var exp_size: int = int(dp["size"])
+	var exp_tiles: int = exp_size * exp_size
+	check(game.size == exp_size and game.tiles.size() == exp_tiles, "daily is %dx%d (%d tiles)" % [exp_size, exp_size, exp_tiles])
 	check(game.par > 0, "par is positive")
 	check(not game.finished, "not finished at start")
-	check(game.wet_count < 36, "not already solved at start")
+	check(game.wet_count < exp_tiles, "not already solved at start")
 
 	var expected_taps := _solve_by_taps(game)
 	check(expected_taps == game.par, "optimal taps equal par (%d vs %d)" % [expected_taps, game.par])
 	await get_tree().create_timer(1.4).timeout
 
 	check(game.finished, "game finished after solving")
-	check(game.wet_count == 36, "all tiles wet at win")
+	check(game.wet_count == exp_tiles, "all tiles wet at win")
 	check(game.taps == expected_taps, "tap counter matches (%d)" % game.taps)
 
 	var saved := SaveManager.get_daily_result("pipe_rotate", TEST_DATE)
