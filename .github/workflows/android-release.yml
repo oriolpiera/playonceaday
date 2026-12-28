@@ -58,7 +58,8 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        # v4 ships cmdline-tools 22+; v3 fails installing the removed 'tools' package.
+        uses: android-actions/setup-android@v4
 
       - name: Install Android SDK packages
         run: |
