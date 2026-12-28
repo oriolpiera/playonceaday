@@ -58,7 +58,30 @@ func _ready() -> void:
 	add_child(sand)
 	await get_tree().process_frame
 	check(sand.difficulty == 1 and sand.total_buckets == 4, "daily with difficulty 1 uses d1 (4 buckets)")
-	check(_find_menu(sand) != null, "game scene has hamburger menu")
+	var sand_menu = _find_menu(sand)
+	check(sand_menu != null, "game scene has hamburger menu")
+	if sand_menu != null:
+		check(not sand_menu.is_confirm_open(), "confirm hidden initially")
+		sand_menu.open_drawer()
+		check(sand_menu.is_open(), "drawer opens in game")
+		sand_menu.handle_back(false)
+		check(not sand_menu.is_open(), "back closes open drawer")
+		sand_menu.handle_back(false)
+		check(sand_menu.is_confirm_open(), "back opens leave confirmation")
+		sand_menu.cancel_confirm()
+		check(not sand_menu.is_confirm_open(), "cancel closes confirmation")
+		sand_menu.request_reset()
+		check(sand_menu.is_confirm_open(), "reset asks confirmation")
+		sand_menu.handle_back(false)
+		check(not sand_menu.is_confirm_open(), "back cancels confirmation")
+		sand_menu.request_home()
+		check(sand_menu.is_confirm_open(), "home asks confirmation")
+		sand_menu.cancel_confirm()
+		var accepted := [false]
+		sand_menu._ask("TITLE", "MESSAGE", "OK", func() -> void: accepted[0] = true)
+		sand_menu.confirm_accept()
+		check(accepted[0], "confirm executes callback")
+		check(not sand_menu.is_confirm_open(), "confirm closes dialog")
 	sand.queue_free()
 	await get_tree().process_frame
 
