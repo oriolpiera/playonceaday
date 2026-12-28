@@ -6,8 +6,10 @@ const Daily := preload("res://core/daily_seed.gd")
 const PlateView := preload("res://games/bolt_sort/plate_view.gd")
 const ScrewView := preload("res://games/bolt_sort/screw_view.gd")
 const BoxView := preload("res://games/bolt_sort/box_view.gd")
+const LockedChips := preload("res://games/bolt_sort/locked_chips.gd")
 const Juice := preload("res://games/bolt_sort/juice.gd")
 const WinOverlay := preload("res://games/bolt_sort/win_overlay.gd")
+const StuckOverlay := preload("res://games/bolt_sort/stuck_overlay.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
 
 const BOARD := Vector2(1080.0, 1920.0)
@@ -37,14 +39,21 @@ var plate_rects: Dictionary = {}  # plate id -> Rect2 (board coords)
 var plate_z: Dictionary = {}      # plate id -> int
 var remaining: Dictionary = {}    # plate id -> screws still on it
 var screws: Array[BoltScrewView] = []
-var boxes: Dictionary = {}        # colour hex -> BoltBoxView
-var box_filled: Dictionary = {}   # colour hex -> int
+var boxes: Dictionary = {}        # active colour hex -> BoltBoxView
+var box_filled: Dictionary = {}   # active colour hex -> int
+var box_queue: Array[String] = [] # locked colour hex, in unlock order
+var slot_hex: Array[String] = []
+var slot_positions: Array[Vector2] = []
+var slot_size := Vector2.ZERO
+var lock_chips: Node2D
 
 var screws_left := 0
 var taps := 0
 var start_ms := 0
 var elapsed_ms := 0
 var finished := false
+var stuck := false
+var level_override: Dictionary = {}  # test hook: inject a fixed level instead of generating
 var _shine_timer: Timer
 
 
@@ -127,7 +136,10 @@ func _build_scene() -> void:
 
 
 func _build_level() -> void:
-	level = Gen.generate(seed_value, difficulty)
+	if not level_override.is_empty():
+		level = level_override
+	else:
+		level = Gen.generate(seed_value, difficulty)
 
 	for i in level["plates"].size():
 		var p: Dictionary = level["plates"][i]
@@ -156,25 +168,52 @@ func _build_level() -> void:
 
 func _build_boxes() -> void:
 	var box_defs: Array = level["boxes"]
-	var n := box_defs.size()
-	if n == 0:
+	var open_count: int = mini(int(level.get("open_boxes", box_defs.size())), box_defs.size())
+	if open_count <= 0:
 		return
-	var available := 1000.0 - BOX_GAP * float(n - 1)
-	var box_w := clampf(available / float(n), 104.0, 172.0)
-	var total_w := box_w * float(n) + BOX_GAP * float(n - 1)
+	var available := 1000.0 - BOX_GAP * float(open_count - 1)
+	var box_w := clampf(available / float(open_count), 140.0, 260.0)
+	var total_w := box_w * float(open_count) + BOX_GAP * float(open_count - 1)
 	var start_x := (BOARD.x - total_w) * 0.5
 	var tray_h := TRAY_BOTTOM - TRAY_TOP
 	var box_h := clampf(tray_h - 40.0, 250.0, 340.0)
 	var top_y := TRAY_TOP + (tray_h - box_h) * 0.5
-	for i in n:
-		var b: Dictionary = box_defs[i]
-		var hex := str(b["color"])
-		var view: BoltBoxView = BoxView.new()
-		view.setup(hex, int(b["capacity"]), Vector2(box_w, box_h))
-		view.position = Vector2(start_x + float(i) * (box_w + BOX_GAP), top_y)
-		boxes_layer.add_child(view)
-		boxes[hex] = view
-		box_filled[hex] = 0
+	slot_size = Vector2(box_w, box_h)
+	slot_positions.clear()
+	slot_hex.clear()
+	for i in open_count:
+		slot_positions.append(Vector2(start_x + float(i) * (box_w + BOX_GAP), top_y))
+		slot_hex.append("")
+
+	var capacity := int(level["capacity"])
+	box_queue.clear()
+	for i in box_defs.size():
+		var hex := str(box_defs[i]["color"])
+		if i < open_count:
+			_spawn_box_in_slot(i, hex, capacity, false)
+		else:
+			box_queue.append(hex)
+
+	lock_chips = LockedChips.new()
+	lock_chips.position = Vector2(BOARD.x * 0.5, TRAY_TOP - 44.0)
+	boxes_layer.add_child(lock_chips)
+	lock_chips.set_colors(box_queue)
+
+
+func _spawn_box_in_slot(slot: int, hex: String, capacity: int, animate_in: bool) -> void:
+	var view: BoltBoxView = BoxView.new()
+	view.setup(hex, capacity, slot_size)
+	view.position = slot_positions[slot]
+	boxes_layer.add_child(view)
+	boxes[hex] = view
+	box_filled[hex] = 0
+	slot_hex[slot] = hex
+	if animate_in:
+		view.scale = Vector2(0.55, 0.55)
+		view.modulate.a = 0.0
+		var tw := view.create_tween().set_parallel(true)
+		tw.tween_property(view, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(view, "modulate:a", 1.0, 0.18)
 
 
 func _process(_delta: float) -> void:
@@ -210,11 +249,21 @@ func _handle_tap(screen_pos: Vector2) -> void:
 	var board_pos := plates_layer.to_local(screen_pos)
 	var screw := _screw_at(board_pos)
 	if screw != null:
+		if not boxes.has(screw.color_hex):
+			_invalid_locked_tap(screw)
+			return
 		_tap_screw(screw)
 		return
 	var plate := _plate_at(board_pos)
 	if plate != null:
 		plate.wobble()
+
+
+func _invalid_locked_tap(s: BoltScrewView) -> void:
+	AudioManager.play("invalid")
+	s.shake()
+	if is_instance_valid(lock_chips):
+		lock_chips.pulse(s.color_hex)
 
 
 func _is_visible(s: BoltScrewView) -> bool:
@@ -298,17 +347,70 @@ func _on_screw_arrived(s: BoltScrewView) -> void:
 	box_filled[hex] = idx + 1
 	box.set_filled(idx + 1)
 	AudioManager.play("place", 1.0 + 0.10 * float(idx))
-	if int(box_filled[hex]) >= box.capacity:
-		box.play_full()
-		AudioManager.play("box_full", 1.0, -3.0)
 
 	screws_left -= 1
 	remaining[pid] = int(remaining[pid]) - 1
 	if int(remaining[pid]) == 0 and plates.has(pid) and not plates[pid].dropped:
 		_drop_plate(pid)
 
+	var box_full: bool = int(box_filled[hex]) >= box.capacity
+	if box_full:
+		AudioManager.play("box_full", 1.0, -3.0)
+		box.play_full()
+		_retire_box(hex, box)
+
 	if screws_left <= 0:
 		get_tree().create_timer(0.55).timeout.connect(_finish)
+	elif not box_full:
+		_check_stuck()
+
+
+func _retire_box(hex: String, box: BoltBoxView) -> void:
+	var slot_idx := slot_hex.find(hex)
+	var tw := box.create_tween()
+	tw.tween_interval(0.24)
+	tw.tween_property(box, "scale", Vector2(0.0, 0.0), 0.20) \
+		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(box, "modulate:a", 0.0, 0.20)
+	tw.tween_callback(_on_box_retired.bind(hex, box, slot_idx))
+
+
+func _on_box_retired(hex: String, box: BoltBoxView, slot_idx: int) -> void:
+	boxes.erase(hex)
+	box_filled.erase(hex)
+	if slot_idx >= 0 and slot_idx < slot_hex.size() and slot_hex[slot_idx] == hex:
+		slot_hex[slot_idx] = ""
+	if is_instance_valid(box):
+		box.queue_free()
+	if not finished and not box_queue.is_empty() and slot_idx >= 0:
+		var next_hex: String = box_queue.pop_front()
+		_spawn_box_in_slot(slot_idx, next_hex, int(level["capacity"]), true)
+		AudioManager.play("unlock", 1.0, -4.0)
+	if is_instance_valid(lock_chips):
+		lock_chips.set_colors(box_queue)
+	if not finished:
+		_check_stuck()
+
+
+func _check_stuck() -> void:
+	if finished or stuck or screws_left <= 0:
+		return
+	for s in screws:
+		if not s.locked and boxes.has(s.color_hex) and _is_visible(s):
+			return
+	_set_stuck()
+
+
+func _set_stuck() -> void:
+	if stuck or finished:
+		return
+	stuck = true
+	if _shine_timer != null:
+		_shine_timer.stop()
+	AudioManager.play("invalid", 0.7)
+	var overlay: Control = StuckOverlay.new()
+	overlay.setup({"mode": mode, "date_string": date_string})
+	ui_layer.add_child(overlay)
 
 
 func _drop_plate(pid: String) -> void:
@@ -324,7 +426,7 @@ func _on_shine_tick() -> void:
 	if finished:
 		return
 	for s in screws:
-		if not s.locked and _is_visible(s):
+		if not s.locked and boxes.has(s.color_hex) and _is_visible(s):
 			s.play_shine()
 
 

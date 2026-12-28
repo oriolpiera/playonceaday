@@ -70,6 +70,7 @@ func _build() -> void:
 		v.add_child(Ui.label("Practice best: %s" % Ui.format_time(best_ms), 32, Ui.MUTED))
 
 	v.add_child(Ui.label("Tap a visible screw to sort it into its colour box", 30, Ui.MUTED))
+	v.add_child(Ui.label("Complete a box to unlock the next colour", 30, Ui.MUTED))
 
 
 func _on_daily() -> void:

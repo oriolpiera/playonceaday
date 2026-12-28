@@ -2,12 +2,12 @@
   "capacity": 3,
   "max_difficulty": 6,
   "difficulties": [
-    { "level": 1, "colors": 3, "plates_base": 3, "plates_jitter": 0 },
-    { "level": 2, "colors": 4, "plates_base": 4, "plates_jitter": 1 },
-    { "level": 3, "colors": 5, "plates_base": 5, "plates_jitter": 1 },
-    { "level": 4, "colors": 6, "plates_base": 6, "plates_jitter": 1 },
-    { "level": 5, "colors": 7, "plates_base": 7, "plates_jitter": 1 },
-    { "level": 6, "colors": 8, "plates_base": 8, "plates_jitter": 2 }
+    { "level": 1, "colors": 3, "plates_base": 3, "plates_jitter": 0, "open_boxes": 3 },
+    { "level": 2, "colors": 4, "plates_base": 4, "plates_jitter": 1, "open_boxes": 3 },
+    { "level": 3, "colors": 5, "plates_base": 5, "plates_jitter": 1, "open_boxes": 3 },
+    { "level": 4, "colors": 6, "plates_base": 6, "plates_jitter": 1, "open_boxes": 3 },
+    { "level": 5, "colors": 7, "plates_base": 7, "plates_jitter": 1, "open_boxes": 4 },
+    { "level": 6, "colors": 8, "plates_base": 8, "plates_jitter": 2, "open_boxes": 4 }
   ],
   "max_plates": 10,
   "daily_difficulty": 3

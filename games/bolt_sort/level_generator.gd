@@ -8,8 +8,10 @@ extends RefCounted
 ##  - every colour appears exactly `capacity` times (one box per colour, filled exactly)
 ##  - every plate has at least one screw
 ##  - screws are at least SCREW_SPACING apart
-##  - the board is always solvable: the topmost remaining plate always exposes
-##    all its screws, so a legal tap always exists.
+##  - only the first `open_boxes` boxes of `boxes` are open at start; completing
+##    one unlocks the next box in order. Colours are assigned while walking plates
+##    top-to-bottom and only from currently open colours, so the generated level
+##    is guaranteed solvable (but a wrong order can still deadlock the player).
 
 const BOARD := Vector2i(1080, 1920)
 const PLAYFIELD := Rect2(40, 260, 1000, 1120)
@@ -45,13 +47,15 @@ static func difficulty_params(difficulty: int) -> Dictionary:
 	var rows: Array = cfg["difficulties"]
 	var idx: int = clampi(difficulty, 1, rows.size()) - 1
 	var row: Dictionary = rows[idx]
+	var colors: int = int(row["colors"])
 	return {
 		"level": int(row["level"]),
-		"colors": int(row["colors"]),
+		"colors": colors,
 		"capacity": int(cfg["capacity"]),
 		"plates_base": int(row["plates_base"]),
 		"plates_jitter": int(row["plates_jitter"]),
 		"max_plates": int(cfg["max_plates"]),
+		"open_boxes": clampi(int(row["open_boxes"]), 1, colors),
 	}
 
 
@@ -239,16 +243,7 @@ static func _choose_screw_holes(rng: RandomNumberGenerator, holes: Array[Diction
 static func _build_level(seed: int, params: Dictionary, rng: RandomNumberGenerator, rects: Array[Rect2], chosen: Array[Dictionary]) -> Dictionary:
 	var colors: int = params["colors"]
 	var capacity: int = params["capacity"]
-
-	# assign colours: exact multiples of capacity
-	var color_pool: Array[String] = []
-	for c in colors:
-		for _n in capacity:
-			color_pool.append(PALETTE[c])
-	_shuffle(color_pool, rng)
-
-	# shuffle screw order so colours are not correlated with plate order
-	_shuffle(chosen, rng)
+	var open_boxes: int = params["open_boxes"]
 
 	var plates: Array = []
 	for i in rects.size():
@@ -259,31 +254,75 @@ static func _build_level(seed: int, params: Dictionary, rng: RandomNumberGenerat
 			"rect": [int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y)],
 		})
 
+	# Unlock order: boxes[i] for i < open_boxes start open; each completed box
+	# unlocks the next colour in queue.
+	var queue_idx: Array[int] = []
+	for c in colors:
+		queue_idx.append(c)
+	_shuffle(queue_idx, rng)
+	var box_colors: Array[String] = []
+	for c in queue_idx:
+		box_colors.append(PALETTE[c])
+
+	# Assign colours by simulating a valid solution: walk plates top-to-bottom
+	# (highest z first) and only use colours whose box is currently open.
+	var chosen_by_plate: Array = []
+	for p in rects.size():
+		chosen_by_plate.append([])
+	for h in chosen:
+		(chosen_by_plate[int(h["plate"])] as Array).append(h)
+
+	var play_order: Array = []
+	for p in range(rects.size() - 1, -1, -1):
+		var plate_holes: Array = chosen_by_plate[p]
+		_shuffle(plate_holes, rng)
+		for h in plate_holes:
+			play_order.append(h)
+
+	var quota: Array[int] = []
+	for q in colors:
+		quota.append(capacity)
+	var completed := 0
+	var unlocked: int = mini(open_boxes, colors)
+	var hole_color := {}
+	for h in play_order:
+		var candidates: Array[int] = []
+		for q in range(unlocked):
+			if quota[q] > 0:
+				candidates.append(q)
+		assert(not candidates.is_empty(), "Generator invariant broken: no open colour with quota")
+		var pick: int = candidates[rng.randi_range(0, candidates.size() - 1)]
+		hole_color[h] = box_colors[pick]
+		quota[pick] -= 1
+		if quota[pick] == 0:
+			completed += 1
+			unlocked = mini(colors, completed + open_boxes)
+
+	# shuffle screw output order so colours are not correlated with redraw order
+	_shuffle(chosen, rng)
 	var screws: Array = []
 	for i in chosen.size():
 		var pos: Vector2 = chosen[i]["pos"]
+		var h: Dictionary = chosen[i]
 		screws.append({
 			"id": "s%d" % i,
-			"plate": "p%d" % int(chosen[i]["plate"]),
+			"plate": "p%d" % int(h["plate"]),
 			"pos": [int(pos.x), int(pos.y)],
-			"color": color_pool[i],
+			"color": str(hole_color[h]),
 		})
 
-	var box_colors: Array[String] = []
-	for c in colors:
-		box_colors.append(PALETTE[c])
-	_shuffle(box_colors, rng)
 	var boxes: Array = []
 	for color in box_colors:
 		boxes.append({"color": color, "capacity": capacity})
 
 	return {
-		"version": 1,
+		"version": 2,
 		"seed": seed,
 		"difficulty": int(params["level"]),
 		"capacity": capacity,
 		"board": {"width": BOARD.x, "height": BOARD.y},
 		"playfield": [int(PLAYFIELD.position.x), int(PLAYFIELD.position.y), int(PLAYFIELD.size.x), int(PLAYFIELD.size.y)],
+		"open_boxes": open_boxes,
 		"boxes": boxes,
 		"plates": plates,
 		"screws": screws,

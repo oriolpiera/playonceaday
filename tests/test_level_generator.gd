@@ -49,6 +49,13 @@ func test_determinism() -> void:
 	check(int(l6["screws"].size()) == 24, "difficulty 6 -> 24 screws")
 	check(l1["boxes"].size() == 3, "difficulty 1 -> 3 boxes")
 	check(l6["boxes"].size() == 8, "difficulty 6 -> 8 boxes")
+	check(int(l1["open_boxes"]) == 3, "difficulty 1 opens all 3 boxes (tutorial)")
+	check(int(l6["open_boxes"]) == 4, "difficulty 6 opens 4 of 8 boxes")
+	for d in range(1, 7):
+		var lvl := Gen.generate(4242, d)
+		var cfg: Dictionary = Gen.difficulty_params(d)
+		check(int(lvl["open_boxes"]) == int(cfg["open_boxes"]), "open_boxes matches config at d=%d" % d)
+		check(int(lvl["open_boxes"]) <= (lvl["boxes"] as Array).size(), "open_boxes <= boxes at d=%d" % d)
 	# difficulty clamped
 	check(JSON.stringify(Gen.generate(5, 0)) == JSON.stringify(Gen.generate(5, 1)), "difficulty clamped low")
 	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 6)), "difficulty clamped high")
@@ -118,6 +125,7 @@ func test_invariants_detailed() -> void:
 		var level := Gen.generate(Daily.for_date(dt), 3)
 		check(level["screws"].size() == 15, "daily has 15 screws (%s)" % dt)
 		check(level["boxes"].size() == 5, "daily has 5 boxes (%s)" % dt)
+		check(int(level["open_boxes"]) == 3, "daily opens 3 of 5 boxes (%s)" % dt)
 		var plates: int = level["plates"].size()
 		plates_hist[plates] = int(plates_hist.get(plates, 0)) + 1
 		check(plates >= 4 and plates <= 7, "daily plates in 4..7 (%s got %d)" % [dt, plates])

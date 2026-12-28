@@ -25,21 +25,42 @@ func _ready() -> void:
 	await get_tree().process_frame
 
 	check(game.level["screws"].size() == 15, "daily level has 15 screws")
-	check(game.boxes.size() == 5, "daily has 5 boxes")
+	check(game.boxes.size() == 3, "daily opens 3 boxes")
+	check(game.box_queue.size() == 2, "daily starts with 2 locked colours")
 	check(game.screws.size() == 15, "all screws spawned")
 
+	# tapping a visible screw whose colour is locked must do nothing
+	var locked_tested := false
+	for s in game.screws:
+		if not game.boxes.has(s.color_hex) and game._is_visible(s):
+			var before_left: int = game.screws_left
+			var before_taps: int = game.taps
+			game._handle_tap(game.plates_layer.to_global(s.position))
+			check(game.screws_left == before_left, "locked screw not consumed")
+			check(game.taps == before_taps, "locked tap not counted")
+			check(not s.locked, "locked screw stays on board")
+			locked_tested = true
+			break
+	if not locked_tested:
+		print("  (no visible locked screw at start for this seed; skipped tap test)")
+
+	var seen_colors := {}
+	for hex in game.boxes:
+		seen_colors[hex] = true
 	var taps := 0
-	var deadline := Time.get_ticks_msec() + 15000
+	var deadline := Time.get_ticks_msec() + 20000
 	while not game.finished and Time.get_ticks_msec() < deadline:
 		if game.screws_left <= 0:
 			break
+		for hex in game.boxes:
+			seen_colors[hex] = true
 		var picked = null
 		for s in game.screws:
-			if not s.locked and game._is_visible(s):
+			if not s.locked and game.boxes.has(s.color_hex) and game._is_visible(s):
 				picked = s
 				break
 		if picked == null:
-			check(false, "no visible screw with %d left" % game.screws_left)
+			check(false, "no legal screw with %d left (stuck=%s)" % [game.screws_left, str(game.stuck)])
 			break
 		game._tap_screw(picked)
 		taps += 1
@@ -50,6 +71,7 @@ func _ready() -> void:
 
 	check(taps == 15, "tapped 15 screws (got %d)" % taps)
 	check(game.finished, "game finished")
+	check(seen_colors.size() == 5, "all 5 colours were unlocked over the run (saw %d)" % seen_colors.size())
 	check(game.screws_left == 0, "no screws left")
 	for hex in game.box_filled:
 		check(int(game.box_filled[hex]) == 3, "box %s full" % hex)
@@ -71,6 +93,46 @@ func _ready() -> void:
 	# skipping a day resets
 	var skip := SaveManager.record_daily_win("2001-01-04", 6000, 15)
 	check(int(skip["streak"]) == 1, "streak resets after skipped day")
+
+	# --- deadlock detection with an injected level ---------------------------
+	game.queue_free()
+	await get_tree().process_frame
+	var stuck_level := {
+		"version": 2, "seed": 1, "difficulty": 1, "capacity": 1,
+		"board": {"width": 1080, "height": 1920},
+		"playfield": [40, 260, 1000, 1120],
+		"open_boxes": 1,
+		"boxes": [
+			{"color": "#e74c3c", "capacity": 1},
+			{"color": "#3498db", "capacity": 1},
+		],
+		"plates": [
+			{"id": "p0", "z": 0, "rect": [200, 400, 400, 300]},
+			{"id": "p1", "z": 1, "rect": [200, 400, 400, 300]},
+		],
+		"screws": [
+			{"id": "s0", "plate": "p0", "pos": [300, 500], "color": "#e74c3c"},
+			{"id": "s1", "plate": "p1", "pos": [450, 600], "color": "#3498db"},
+		],
+	}
+	var game2: Node = load("res://games/bolt_sort/bolt_sort_game.tscn").instantiate()
+	game2.level_override = stuck_level
+	add_child(game2)
+	await get_tree().process_frame
+	check(game2.boxes.size() == 1 and game2.box_queue.size() == 1, "stuck level opens 1 box")
+	check(not game2.stuck, "not stuck before check")
+	# red screw is hidden under the top plate; blue screw is visible but locked
+	game2._handle_tap(game2.plates_layer.to_global(Vector2(450, 600)))
+	check(game2.screws_left == 2, "locked blue tap does nothing")
+	game2.call("_check_stuck")
+	check(game2.stuck, "stuck detected when only visible screw is locked")
+	var found_overlay := false
+	for child in game2.ui_layer.get_children():
+		if child.get_script() != null and str(child.get_script().resource_path).ends_with("stuck_overlay.gd"):
+			found_overlay = true
+	check(found_overlay, "stuck overlay added")
+	game2.queue_free()
+	await get_tree().process_frame
 
 	if FileAccess.file_exists(TEST_SAVE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SAVE))

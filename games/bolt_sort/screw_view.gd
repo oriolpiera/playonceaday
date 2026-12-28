@@ -13,6 +13,7 @@ var radius := DEFAULT_RADIUS
 var locked := false
 var _shine := 0.0
 var _shine_tween: Tween
+var _shaking := false
 
 
 func setup(s: Dictionary, z: int) -> void:
@@ -51,3 +52,15 @@ func play_shine() -> void:
 func _set_shine(v: float) -> void:
 	_shine = v
 	queue_redraw()
+
+
+func shake() -> void:
+	if locked or _shaking:
+		return
+	_shaking = true
+	var base := position
+	var tw := create_tween()
+	for off in [Vector2(-7, 0), Vector2(7, 0), Vector2(-5, 0), Vector2(5, 0)]:
+		tw.tween_property(self, "position", base + off, 0.035)
+	tw.tween_property(self, "position", base, 0.035)
+	tw.tween_callback(func() -> void: _shaking = false)

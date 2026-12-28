@@ -1,6 +1,6 @@
 # Vertical Slice — "Bolt Sort" (Screw Sort puzzle, daily format)
 
-Status: v1 implemented (daily flow, practice, save/streak, placeholder SFX, headless tests). Working title **Bolt Sort**.
+Status: v2 implemented (locked colour boxes until a box is completed; daily flow, practice, save/streak, placeholder SFX, headless tests). Working title **Bolt Sort**.
 
 ## 1. Why this mechanic
 
@@ -15,24 +15,38 @@ Status: v1 implemented (daily flow, practice, save/streak, placeholder SFX, head
 
 1. Board = stack of plates with z-order. Each plate has ≥ 1 screw on it.
 2. A screw is **visible** iff no plate with higher z contains the screw's position.
-3. Tap a visible screw → it moves to the box matching its colour.
-4. A box accepts only its own colour; capacity `cap = 3`.
-5. Colour counts are always exact multiples of `cap`: every box ends exactly full.
-6. When a plate has 0 screws left it **falls** (removed) after a short delay.
-7. Win when all screws are boxed (equivalently: all plates have fallen).
-8. Non-visible screw cannot be tapped (tap hits the covering plate instead → small wobble hint).
-9. No undo, no moves limit: every tap is irreversible progress.
+3. Only `open_boxes` colour boxes are open at start; `boxes` order is the unlock queue.
+   Completing a box (all `cap` screws boxed) removes it and unlocks the next colour in queue.
+4. Tap a visible screw whose colour box is open → it moves to that box.
+   Tapping a visible screw whose colour is still locked → no-op (screw shakes, locked chip pulses).
+   Tapping a non-visible screw → no-op (covering plate wobbles). No penalty for either.
+5. A box accepts only its own colour; capacity `cap = 3`.
+6. Colour counts are always exact multiples of `cap`: every box ends exactly full.
+7. When a plate has 0 screws left it **falls** (removed) after a short delay.
+8. Win when all screws are boxed (equivalently: all plates have fallen).
+9. **Deadlock / stuck**: if screws remain but no visible screw has an open colour box, the
+   player is stuck → `STUCK!` overlay with `TRY AGAIN` (same board) and `BACK TO HOME`.
+   Daily is only recorded (and streak incremented) on a win.
+10. No undo, no moves limit; a retry restarts the same board and timer.
+
+### Why there is tension now
+
+v1 was impossible to lose: every screw was always placeable. With locked boxes, order
+matters: removing the open-colour screws of the top plate can expose only locked-colour
+screws while the open-colour screws you need to complete a box are buried underneath.
+Choosing badly deadlocks the board.
 
 ## 3. Data model (`LevelData`, JSON)
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "seed": 20261228,
   "difficulty": 3,
   "capacity": 3,
   "board": { "width": 1080, "height": 1920 },
   "playfield": { "rect": [40, 260, 1000, 1120] },
+  "open_boxes": 2,
   "boxes": [
     { "color": "#e74c3c", "capacity": 3 },
     { "color": "#3498db", "capacity": 3 }
@@ -52,7 +66,7 @@ Notes:
 - `z` = 0 is bottom; higher z draws on top.
 - Coordinates in base 1080×1920 space; view scales uniformly to device.
 - Holes are implicit: a screw is the hole. No separate hole entity in v1.
-- Colours are hex strings; `boxes` order is the shuffled tray order.
+- Colours are hex strings; `boxes` order is the unlock order. First `open_boxes` start open.
 
 ## 4. Generation algorithm (seeded, deterministic)
 
@@ -66,17 +80,23 @@ Input: `seed: int`, `difficulty: int`. Output: `LevelData`.
    - Global constraint: any two screw positions must be ≥ 96 px apart (readability when a lower screw becomes exposed).
    - Constraint `holes ≥ S`: sample up to 4 holes per plate, retry plate layout if not enough.
    - Assign ≥1 screw per plate first, then distribute the remaining screws randomly among all holes. Pick `S` distinct holes.
-4. **Colours**: build the multiset `{color_c × cap for c in C}` and shuffle assign to screws.
-   - Optional shaping (v1: none): no colour is forced by layer.
-5. **Boxes**: one box per colour, shuffled order.
-6. **Validate** with `LevelValidator` (§7) and reject+reseed on failure (should never happen).
+4. **Unlock order**: shuffle the `C` colours → `boxes` unlock queue; first `open_boxes` are open.
+5. **Colours**: assign by simulating a valid solution:
+   - Walk plates **top-to-bottom** (highest z first); within a plate, random screw order.
+   - For each screw, pick uniformly among the colours whose box is currently open and still
+     has remaining quota (`cap` per colour). When a colour's quota hits 0 it completes and
+     unlocks the next colour in the queue.
+   - Invariant `remaining_screws == open_quota + locked_quota` holds throughout, so all
+     quotas hit 0 with all colours unlocked → the assignment encodes a winning sequence.
+6. **Validate** with `LevelValidator` (schema + `LevelSolver` DFS on the remaining-screw
+   bitmask) and reject+reseed on failure (should never happen).
 
-### Why it is always solvable
+### Solvable, but losable
 
-Invariant: every remaining plate has ≥1 remaining screw.
-Take the plate with the **highest z among remaining plates** → no remaining plate above it → all its remaining screws are visible → at least one legal tap.
-A box can only be "full" when all screws of its colour are already boxed, so a tap is never rejected for a full box.
-Therefore any greedy order terminates with the board clear. No solver required.
+Generation guarantees a winning order exists, so the daily is always fair. It no longer
+guarantees *every* order wins: the player can deadlock (locked-colour screws visible, all
+open-colour screws buried or already gone). Solver cost is tiny at ≤24 screws thanks to
+memoisation on the bitmask.
 
 ### Daily determinism
 
@@ -84,14 +104,14 @@ Therefore any greedy order terminates with the board clear. No solver required.
 
 ## 5. Difficulty table
 
-| d | colours | screws | plates | target time |
-|---:|---:|---:|---:|---|
-| 1 | 3 | 9  | 3    | 45–75 s |
-| 2 | 4 | 12 | 4–5  | 60–90 s |
-| 3 | 5 | 15 | 5–6  | 90–150 s (daily) |
-| 4 | 6 | 18 | 6–7  | 2–3 min |
-| 5 | 7 | 21 | 7–8  | 2.5–3.5 min |
-| 6+| 8 | 24 | 8–10 | 3–4 min (cap) |
+| d | colours | open boxes | screws | plates | target time |
+|---:|---:|---:|---:|---:|---|
+| 1 | 3 | 3 (tutorial, no locks) | 9  | 3    | 45–75 s |
+| 2 | 4 | 3 | 12 | 4–5  | 60–90 s |
+| 3 | 5 | 3 | 15 | 5–6  | 90–150 s (daily) |
+| 4 | 6 | 3 | 18 | 6–7  | 2–3 min |
+| 5 | 7 | 4 | 21 | 7–8  | 2.5–3.5 min |
+| 6+| 8 | 4 | 24 | 8–10 | 3–4 min (cap) |
 
 Plates formula: `P = min(3 + floor(d * 1.1), 10)`, jittered ±1 from RNG, always `P ≤ S`.
 
@@ -110,8 +130,10 @@ HOME                        BOARD                         WIN
 ```
 
 - **Home**: no settings, no shop, no tutorial wall.
-- **Board**: playfield + boxes tray at bottom. No HUD except optional elapsed time (small, top).
-- **Teaching without text**: accessiblescrew on the top plate gets a soft highlight/shine sweep every few seconds. No modal, no arrows.
+- **Board**: playfield + tray with `open_boxes` active boxes at bottom, locked-colour chips (unlock queue) just above the tray. No HUD except elapsed time.
+- **Teaching without text**: visible screws of open colours get a soft highlight/shine sweep every few seconds. Tapping a locked screw shakes it and pulses its locked chip.
+- **Unlock**: full box pulses, shrinks away, next queued colour pops into the same slot.
+- **Stuck**: `STUCK!` overlay with `TRY AGAIN` (same board) / `BACK TO HOME`.
 - **Win**: confetti, stats, `Back home` / `Practice`. Daily win increments streak.
 
 ## 7. Architecture (Godot 4, GDScript) — when we start coding
@@ -126,9 +148,13 @@ games/bolt_sort/
   bolt_sort_game.gd    # controller: input, state, win detection
   level_generator.gd   # pure GDScript, no nodes (unit-testable)
   level_validator.gd   # pure GDScript checks
+  level_solver.gd      # DFS solvability under box-unlock rules (pure)
   plate_view.gd        # Node2D: shape + z + tween fall
-  screw_view.gd        # Area2D: hit radius 48, press/flight tween
+  screw_view.gd        # Node2D: hit radius 48, flight tween, locked shake
   box_view.gd          # tray slot stack + fill animation
+  locked_chips.gd      # unlock-queue preview chips
+  win_overlay.gd       # board clear panel
+  stuck_overlay.gd     # deadlock panel
   juice.gd             # screenshake, particles, confetti (tween-based)
 scenes/
   home.tscn
@@ -155,6 +181,9 @@ data/
 | Box slot filled | slot pops (1.0 → 1.25 → 1.0), colour disc lands with bounce, tick sound rising in pitch per slot |
 | Box full | box pulses + glow ring, chime |
 | Plate emptied | 0.15 s delay → falls (y +450, rotate ±12°, fade 0.35 s), dust puff, low thud, board shake 4 px |
+| Box full | pulse + clear sound, box shrinks away, next colour box pops in (unlock chime) |
+| Locked-colour tap | screw shakes, locked chip pulses, invalid sound |
+| Stuck | STUCK! overlay, no daily record |
 | Win | confetti burst, fanfare, stats roll-in |
 | Invalid tap (plate covers screw) | plate wobble ±3° 0.15 s, dull tap |
 
@@ -186,7 +215,7 @@ The `DailyGameManager` abstraction waits until a second mechanic exists — do n
 
 ## 11. Definition of done for the slice
 
-1. `godot --headless -s tests/test_level_generator.gd` passes: same seed → identical JSON (hash compare); 1000 seeds × difficulties 1–6 all pass validator; greedy solve clears every board.
+1. `godot --headless -s tests/test_level_generator.gd` passes: same seed → identical JSON (hash compare); 1200 seeds × difficulties 1–6 all pass validator including the solver (a winning order exists); smoke test plays the daily legally, verifies locked taps are no-ops and stuck detection fires.
 2. Daily flow playable end-to-end on desktop with mouse: Home → Board → Win → Home.
 3. Same date produces the same board after app restart.
 4. A first-time player clears the daily puzzle without any text instruction (watch someone, or judge honestly).

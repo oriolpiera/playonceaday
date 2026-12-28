@@ -4,20 +4,29 @@ extends RefCounted
 ## Checks schema, invariants and simulates a greedy solve to prove solvability.
 
 const Gen := preload("res://games/bolt_sort/level_generator.gd")
+const Solver := preload("res://games/bolt_sort/level_solver.gd")
 
 
-static func validate(level: Dictionary) -> Dictionary:
+static func validate(level: Dictionary, check_solvable: bool = true) -> Dictionary:
 	var errors: Array[String] = []
 
-	for key in ["version", "seed", "difficulty", "capacity", "board", "playfield", "boxes", "plates", "screws"]:
+	for key in ["version", "seed", "difficulty", "capacity", "board", "playfield", "open_boxes", "boxes", "plates", "screws"]:
 		if not level.has(key):
 			errors.append("missing key: %s" % key)
 	if not errors.is_empty():
 		return {"ok": false, "errors": errors}
 
+	if int(level["version"]) != 2:
+		errors.append("unsupported level version: %s" % str(level["version"]))
+
 	var capacity := int(level["capacity"])
 	if capacity < 1:
 		errors.append("capacity must be >= 1")
+
+	var boxes_count: int = (level["boxes"] as Array).size()
+	var open_boxes := int(level["open_boxes"])
+	if open_boxes < 1 or open_boxes > boxes_count:
+		errors.append("open_boxes %d out of range 1..%d" % [open_boxes, boxes_count])
 
 	# --- boxes
 	var boxes: Array = level["boxes"]
@@ -100,63 +109,13 @@ static func validate(level: Dictionary) -> Dictionary:
 			if positions[i].distance_to(positions[j]) < Gen.SCREW_SPACING - 0.01:
 				errors.append("screws %d and %d are closer than spacing" % [i, j])
 
-	# --- greedy solvability simulation
-	if errors.is_empty():
-		var solved := _simulate_greedy_solve(level)
-		if not solved:
-			errors.append("deadlock: no visible screw while screws remain")
+	# --- solvability under the box-unlock rules (existence of a winning order)
+	if errors.is_empty() and check_solvable:
+		var solver := Solver.new()
+		if not solver.can_solve(level):
+			errors.append("unsolvable: no sequence clears the board under box-unlock rules")
 
 	return {"ok": errors.is_empty(), "errors": errors}
-
-
-static func _simulate_greedy_solve(level: Dictionary) -> bool:
-	var plates: Array = level["plates"]
-	var plate_z := {}
-	var plate_rect := {}
-	for p in plates:
-		var id: String = str(p["id"])
-		plate_z[id] = int(p["z"])
-		plate_rect[id] = _rect_from(p["rect"])
-	var remaining_per_plate := {}
-	for p in plates:
-		remaining_per_plate[str(p["id"])] = 0
-	var remaining: Array = []
-	for s in level["screws"]:
-		remaining.append(s)
-		var pid: String = str(s["plate"])
-		remaining_per_plate[pid] = int(remaining_per_plate[pid]) + 1
-
-	# boxes accept only their colour and every colour count equals capacity,
-	# so a colour box is full exactly when no screw of that colour remains.
-	var guard := 0
-	while not remaining.is_empty():
-		guard += 1
-		if guard > 10000:
-			return false
-		var removable := -1
-		for i in remaining.size():
-			var s: Dictionary = remaining[i]
-			var pid: String = str(s["plate"])
-			var pos := _vec_from(s["pos"])
-			var visible := true
-			for other_id in plate_rect:
-				if other_id == pid:
-					continue
-				if int(remaining_per_plate[other_id]) <= 0:
-					continue
-				if int(plate_z[other_id]) > int(plate_z[pid]) and plate_rect[other_id].has_point(pos):
-					visible = false
-					break
-			if visible:
-				removable = i
-				break
-		if removable < 0:
-			return false
-		var removed: Dictionary = remaining[removable]
-		var rpid: String = str(removed["plate"])
-		remaining.remove_at(removable)
-		remaining_per_plate[rpid] = int(remaining_per_plate[rpid]) - 1
-	return true
 
 
 static func _rect_from(arr: Variant) -> Rect2:
