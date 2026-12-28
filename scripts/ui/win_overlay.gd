@@ -77,6 +77,6 @@ func _on_practice() -> void:
 	GameSession.game_id = game_id
 	GameSession.mode = "practice"
 	GameSession.date_string = ""
-	GameSession.difficulty = Registry.practice_difficulty(game_id)
+	GameSession.difficulty = Registry.resolve_difficulty(game_id, "practice", SaveManager.get_difficulty_override())
 	GameSession.seed_value = int(randi() & 0x7fffffff)
 	get_tree().change_scene_to_file(Registry.scene_path(game_id))

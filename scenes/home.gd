@@ -5,15 +5,35 @@ const Daily := preload("res://core/daily_seed.gd")
 const Registry := preload("res://core/game_registry.gd")
 const Schedule := preload("res://core/daily_schedule.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
+const Menu := preload("res://scripts/ui/hamburger_menu.gd")
+
+var _menu: CanvasLayer
+var difficulty_label: Label
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+	_menu = Menu.new()
+	_menu.setup("", "", _on_difficulty_changed)
+	add_child(_menu)
+
+
+func _on_difficulty_changed(_level: int) -> void:
+	_build()
+
+
+func _difficulty_text() -> String:
+	var override := SaveManager.get_difficulty_override()
+	if override <= 0:
+		return "Difficulty: Default"
+	return "Difficulty: Level %d" % override
 
 
 func _build() -> void:
 	for child in get_children():
+		if child == _menu:
+			continue
 		child.queue_free()
 
 	var bg := ColorRect.new()
@@ -46,6 +66,8 @@ func _build() -> void:
 
 	v.add_child(Ui.label("PLAY ONCE A DAY", 54, Ui.MUTED))
 	v.add_child(Ui.label(today, 34, Ui.MUTED.darkened(0.1)))
+	difficulty_label = Ui.label(_difficulty_text(), 30, Ui.ACCENT)
+	v.add_child(difficulty_label)
 
 	var gap_top := Control.new()
 	gap_top.custom_minimum_size = Vector2(0, 26)
@@ -93,7 +115,7 @@ func _on_daily(game_id: String) -> void:
 	GameSession.mode = "daily"
 	GameSession.date_string = Daily.today_string()
 	GameSession.seed_value = Daily.for_date(game_id, GameSession.date_string)
-	GameSession.difficulty = 0  # controller uses the game's daily difficulty
+	GameSession.difficulty = Registry.resolve_difficulty(game_id, "daily", SaveManager.get_difficulty_override())
 	get_tree().change_scene_to_file(Registry.scene_path(game_id))
 
 
@@ -101,6 +123,6 @@ func _on_practice(game_id: String) -> void:
 	GameSession.game_id = game_id
 	GameSession.mode = "practice"
 	GameSession.date_string = ""
-	GameSession.difficulty = Registry.practice_difficulty(game_id)
+	GameSession.difficulty = Registry.resolve_difficulty(game_id, "practice", SaveManager.get_difficulty_override())
 	GameSession.seed_value = int(randi() & 0x7fffffff)
 	get_tree().change_scene_to_file(Registry.scene_path(game_id))

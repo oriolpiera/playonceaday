@@ -18,6 +18,16 @@ func _initialize() -> void:
 		check(ResourceLoader.exists(Registry.scene_path(gid)), "scene exists for %s" % gid)
 		check(Registry.title(gid).length() > 0, "title for %s" % gid)
 		check(Registry.practice_difficulty(gid) >= 1, "practice difficulty for %s" % gid)
+		var mx: int = Registry.max_difficulty(gid)
+		var dd: int = Registry.daily_difficulty(gid)
+		check(mx >= 1, "max difficulty for %s" % gid)
+		check(dd >= 1 and dd <= mx, "daily difficulty in range for %s" % gid)
+		check(Registry.practice_difficulty(gid) <= mx, "practice difficulty in range for %s" % gid)
+		check(Registry.resolve_difficulty(gid, "daily", 0) == dd, "resolve daily default for %s" % gid)
+		check(Registry.resolve_difficulty(gid, "practice", 0) == Registry.practice_difficulty(gid), "resolve practice default for %s" % gid)
+		check(Registry.resolve_difficulty(gid, "daily", 99) == mx, "override clamps to max for %s" % gid)
+		check(Registry.resolve_difficulty(gid, "practice", 1) == 1, "override level 1 for %s" % gid)
+	check(Registry.global_max_difficulty() == 6, "global max difficulty is 6 (bolt sort)")
 
 	print("== schedule ==")
 	var seen := {}

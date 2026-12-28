@@ -13,11 +13,15 @@ func _ready() -> void:
 	var difficulty := 3
 	var show_home := false
 	var show_win := false
+	var show_menu := false
 	var game_id := "bolt_sort"
 	var i := 0
 	while i < args.size():
 		var a: String = args[i]
-		if a == "--game" and i + 1 < args.size():
+		if a == "--menu":
+			show_menu = true
+			i += 1
+		elif a == "--game" and i + 1 < args.size():
 			game_id = args[i + 1]
 			i += 2
 		elif a == "--home":
@@ -53,6 +57,13 @@ func _ready() -> void:
 	var game: Node = load(scene_path).instantiate()
 	add_child(game)
 	await get_tree().create_timer(0.5).timeout
+	if show_menu:
+		for c in game.get_children():
+			var s = c.get_script()
+			if s != null and str(s.resource_path).ends_with("hamburger_menu.gd"):
+				c.call("open_drawer")
+				break
+		await get_tree().create_timer(0.35).timeout
 	if show_win:
 		if game.has_method("_finish"):
 			game.call("_finish")

@@ -10,6 +10,8 @@ const GrainView := preload("res://games/sand_sort/sand_grain.gd")
 const Juice := preload("res://scripts/fx/juice.gd")
 const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
 const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
+const Menu := preload("res://scripts/ui/hamburger_menu.gd")
+const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
 
 const GAME_ID := "sand_sort"
@@ -77,6 +79,14 @@ func _ready() -> void:
 	_build_board()
 	_refresh_progress()
 	start_ms = Time.get_ticks_msec()
+	var menu = Menu.new()
+	menu.setup(GAME_ID, mode, _on_difficulty_changed)
+	add_child(menu)
+
+
+func _on_difficulty_changed(level: int) -> void:
+	GameSession.difficulty = Registry.resolve_difficulty(GAME_ID, mode, level)
+	get_tree().reload_current_scene()
 
 
 func _consume_session() -> void:
@@ -84,7 +94,7 @@ func _consume_session() -> void:
 	if mode == "daily":
 		date_string = GameSession.date_string if GameSession.date_string != "" else Daily.today_string()
 		seed_value = Daily.for_date(GAME_ID, date_string)
-		difficulty = int(Gen.load_config()["daily_difficulty"])
+		difficulty = GameSession.difficulty if GameSession.difficulty > 0 else int(Gen.load_config()["daily_difficulty"])
 	else:
 		date_string = ""
 		difficulty = maxi(1, GameSession.difficulty)

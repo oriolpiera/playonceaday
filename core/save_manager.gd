@@ -18,7 +18,7 @@ func _ready() -> void:
 
 
 func _default_data() -> Dictionary:
-	return {"version": 2, "games": {}}
+	return {"version": 2, "games": {}, "settings": {"difficulty": 0}}
 
 
 func _default_game() -> Dictionary:
@@ -54,6 +54,10 @@ func load_data() -> void:
 	if p.get("games") is Dictionary:
 		# v2+
 		data["games"] = p["games"]
+		if p.get("settings") is Dictionary:
+			var st: Dictionary = p["settings"]
+			if st.has("difficulty"):
+				data["settings"]["difficulty"] = clampi(int(st["difficulty"]), 0, 9)
 		return
 	if p.get("daily") is Dictionary:
 		# migrate v1 (single-game, bolt_sort only)
@@ -71,6 +75,16 @@ func save_data() -> void:
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(data, "  "))
+
+
+## 0 = use each game's default difficulty; 1..N = global override.
+func get_difficulty_override() -> int:
+	return int((data["settings"] as Dictionary).get("difficulty", 0))
+
+
+func set_difficulty_override(level: int) -> void:
+	data["settings"]["difficulty"] = clampi(level, 0, 9)
+	save_data()
 
 
 func _day_number(date_string: String) -> int:

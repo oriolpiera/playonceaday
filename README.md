@@ -2,6 +2,10 @@
 
 Godot 4.8 + GDScript daily puzzle platform prototype. Five games behind a shared shell
 (home hub, schedule, per-game save/streak, practice, overlays, juice, placeholder SFX).
+A hamburger menu (top-right, hub and every game) opens a drawer with the difficulty
+selector: Default (each game's own daily/practice levels) or a global Level 1..6 override
+(clamped to each game's max). The choice is persisted in `progress.json` (`settings.difficulty`)
+and applies to daily and practice; changing it in a game restarts the current board.
 
 - Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`
 - Games:
@@ -37,6 +41,7 @@ godot --headless --path . tests/smoke_pipe_game.tscn         # pipe: daily + pra
 godot --headless --path . tests/smoke_lights_game.tscn       # lights: daily solved at par + practice, save
 godot --headless --path . tests/smoke_pixel_game.tscn        # pixel: daily solution replay, illegal send, stuck, practice
 godot --headless --path . tests/smoke_sand_game.tscn         # sand: daily solution, locked tap, unlock, stuck, practice
+godot --headless --path . tests/smoke_menu.tscn              # hamburger difficulty menu: drawer, save, resolve, restart plumbing
 ```
 
 ## Dev tools
@@ -65,7 +70,7 @@ games/lights_out/     generator, GF(2) solver, validator, tile view, controller
 games/pixel_pop/      rules (exposure/lap), generator, validator, views, controller
 games/sand_sort/      rules (conveyor resolve), DFS solver, generator, validator, views, controller
 scenes/               home.* (hub)
-scripts/ui/           ui_style, win_overlay, stuck_overlay (shared)
+scripts/ui/           ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button (shared)
 scripts/fx/           juice.gd (shared)
 data/                 schedule.json + <game>/difficulty.json for each game
 tests/                headless + scene smoke suites
