@@ -104,6 +104,27 @@ tools/build_android_release.sh --bump --version-name 1.0.1
 > Debug builds are `godot --headless --export-debug "Android" <file>` — do not ship them
 > (they keep the remote debugger and debug checks enabled).
 
+### 2.1 One-command publish (recommended)
+
+`tools/publish_release.sh` runs the whole release flow: clean-tree/branch/secret
+checks, the local test gate, bumps `version/name` + `version/code` in `export_presets.cfg`,
+commits `chore(release): vX.Y.Z`, pushes `main`, creates and pushes tag `vX.Y.Z`, watches
+the Android Release workflow, and verifies the APK attached to the GitHub Release.
+
+```bash
+# from a clean main checkout, secrets already configured:
+tools/publish_release.sh 1.0.1
+
+# options:
+tools/publish_release.sh --dry-run 1.0.1   # checks + tests only, changes nothing
+tools/publish_release.sh -y 1.0.1          # no confirmation prompt
+tools/publish_release.sh --no-tests 1.0.1  # skip local test gate (not recommended)
+```
+
+The version must be `X.Y.Z` (tag `vX.Y.Z`) and must not exist locally or on origin.
+The workflow itself sets `version/code = GITHUB_RUN_NUMBER` in CI; the commit made by the
+tool keeps the local preset in sync for local builds (`version/code` incremented by 1).
+
 ## 3. Release from GitHub Actions (remote)
 
 Workflow: `.github/workflows/android-release.yml`.

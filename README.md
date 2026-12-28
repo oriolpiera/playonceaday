@@ -79,7 +79,10 @@ export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/.android-keys/playonceaday-rel
 export GODOT_ANDROID_KEYSTORE_RELEASE_USER="playonceaday"
 tools/build_android_release.sh --bump --version-name 1.0.1   # prompts password, verifies signature
 
-# remote: push a tag; GitHub Actions builds and attaches the APK to the Release
+# remote: one command does test gate, version bump commit, push main, tag, CI watch, verify
+tools/publish_release.sh 1.0.1
+
+# (manual alternative) push a tag; GitHub Actions builds and attaches the APK to the Release
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
@@ -100,7 +103,7 @@ scripts/ui/           ui_style, win_overlay, stuck_overlay, hamburger_menu, menu
 scripts/fx/           juice.gd (shared)
 data/                 schedule.json + <game>/difficulty.json for each game
 tests/                headless + scene smoke suites
-tools/                dump_level, capture_preview, build_android_release.sh
+tools/                dump_level, capture_preview, build_android_release.sh, publish_release.sh
 export_presets.cfg    Android export preset (no secrets)
 .github/workflows/    android-release.yml (tag-triggered signed APK + GitHub Release)
 ```
