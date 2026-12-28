@@ -1,12 +1,25 @@
 # Godot 4
 .godot/
+.nomedia
+.import/
 /android/
+
+# Mono / exports
+~*.dll
+.mono/
+mono_crash.*.json
+export.cfg
+export_credentials.cfg
 
 # Exports / builds
 /build/
+*.exe
 *.apk
 *.aab
 *.pck
+
+# Translations (auto-generated)
+*.translation
 
 # OS / editor
 .DS_Store
