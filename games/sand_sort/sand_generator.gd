@@ -14,7 +14,7 @@ extends RefCounted
 
 const CONFIG_PATH := "res://data/sand_sort/difficulty.json"
 const Solver := preload("res://games/sand_sort/sand_solver.gd")
-const PALETTE := ["#e05a4f", "#f2c14e", "#4cc38a", "#3fa7e0", "#9b6bd6"]
+const PALETTE := ["#ff5d73", "#ffc531", "#22d39a", "#3d9bff", "#a56bff"]
 const MAX_ATTEMPTS := 300
 const SOLVER_NODE_LIMIT := 30000
 

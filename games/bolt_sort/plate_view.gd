@@ -1,13 +1,14 @@
 class_name BoltPlateView
 extends Node2D
-## Visual for one plate. Drawn with StyleBoxFlat (rounded rect) + shadow.
+## Glossy beveled metal plate. Node origin is the plate centre.
 
-const RADIUS := 22
+const Style := preload("res://scripts/ui/arcade_style.gd")
+const RADIUS := 24.0
 const SHADOW_OFFSET := Vector2(6, 10)
-const TINTS := [Color("#3a4a60"), Color("#3f4f68"), Color("#37475c"), Color("#44536b")]
+const TINTS := [Color("#34467f"), Color("#3a4e8a"), Color("#2e3f72"), Color("#425691")]
 
 var plate_size := Vector2.ZERO
-var tint := Color("#3a4a60")
+var tint := Color("#34467f")
 var plate_id := ""
 var plate_z := 0
 var dropped := false
@@ -26,17 +27,23 @@ func setup(pid: String, rect: Rect2, z: int, index: int) -> void:
 
 func _draw() -> void:
 	var origin := -plate_size * 0.5
-	var shadow := StyleBoxFlat.new()
-	shadow.bg_color = Color(0, 0, 0, 0.30)
-	shadow.set_corner_radius_all(RADIUS)
-	draw_style_box(shadow, Rect2(origin + SHADOW_OFFSET, plate_size))
-
-	var body := StyleBoxFlat.new()
-	body.bg_color = tint
-	body.border_color = tint.lightened(0.28)
-	body.set_border_width_all(3)
-	body.set_corner_radius_all(RADIUS)
-	draw_style_box(body, Rect2(origin, plate_size))
+	var rect := Rect2(origin, plate_size)
+	# Drop shadow.
+	Style.gradient_round_rect(self, Rect2(origin + SHADOW_OFFSET, plate_size), RADIUS, Color(0.02, 0.02, 0.12, 0.42), Color(0.02, 0.02, 0.12, 0.26), 8)
+	# Dark rim + glossy gradient face.
+	Style.gradient_round_rect(self, rect, RADIUS, Style.OUTLINE, Style.OUTLINE_DEEP, 8)
+	var inset := 4.0
+	var inner := rect.grow(-inset)
+	Style.gradient_round_rect(self, inner, RADIUS - inset, tint.lightened(0.20), tint.darkened(0.20), 8)
+	# Inner bevel rim.
+	var bevel := inner.grow(-7.0)
+	if bevel.size.x > 10.0 and bevel.size.y > 10.0:
+		Style.outline_round_rect(self, bevel, maxf(RADIUS - 11.0, 4.0), Color(1, 1, 1, 0.14), 2.0, 8)
+	# Top gloss capsule.
+	if inner.size.x > 60.0 and inner.size.y > 80.0:
+		var gw := inner.size.x * 0.48
+		var gh := maxf(10.0, inner.size.y * 0.055)
+		Style.gradient_round_rect(self, Rect2(inner.position.x + (inner.size.x - gw) * 0.5, inner.position.y + inner.size.y * 0.07, gw, gh), gh * 0.5, Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.0), 4)
 
 
 func wobble() -> void:

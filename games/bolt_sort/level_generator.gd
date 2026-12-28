@@ -25,9 +25,9 @@ const MAX_ATTEMPTS := 128
 const DIFFICULTY_PATH := "res://data/bolt_sort/difficulty.json"
 
 const PALETTE := [
-	"#e74c3c", "#3498db", "#2ecc71", "#f1c40f",
-	"#9b59b6", "#e67e22", "#ff5fa2", "#00b8d4",
-	"#f5f5f5", "#a16207",
+	"#ff5d73", "#3d9bff", "#22d39a", "#ffc531",
+	"#a56bff", "#ff8a3d", "#ff4fa3", "#35d0e8",
+	"#f2f5ff", "#c68b4e",
 ]
 
 static var _config: Dictionary = {}

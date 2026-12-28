@@ -1,7 +1,8 @@
 class_name PipeTileView
 extends Node2D
-## Visual for one Pipe Rotate tile. Rotation, wet state and source marker.
+## Glossy pipe tile. Rotation, wet state and source marker.
 
+const Style := preload("res://scripts/ui/arcade_style.gd")
 const Gen := preload("res://games/pipe_rotate/pipe_generator.gd")
 const DX := [0, 1, 0, -1]
 const DY := [-1, 0, 1, 0]
@@ -52,33 +53,54 @@ func set_wet(v: bool) -> void:
 
 func _draw() -> void:
 	var half := cell_size * 0.5
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#172331") if wet else Color("#1a222e")
-	sb.border_color = Color("#2f6f8f") if wet else Color("#2c3a4f")
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(18)
-	draw_style_box(sb, Rect2(-half + 5.0, -half + 5.0, cell_size - 10.0, cell_size - 10.0))
+	var rect := Rect2(-half + 5.0, -half + 5.0, cell_size - 10.0, cell_size - 10.0)
+	var radius := 20.0
+	# Drop shadow.
+	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 4.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
+	# Wet tiles glow around the rim.
+	if wet:
+		Style.outline_round_rect(self, rect.grow(2.0), radius + 2.0, Color(0.42, 0.85, 1.0, 0.26), 8.0, 8)
+	# Dark rim + glossy tile face.
+	Style.gradient_round_rect(self, rect, radius, Style.OUTLINE, Style.OUTLINE_DEEP, 8)
+	var inner := rect.grow(-3.5)
+	var top := Color("#2f6ea8") if wet else Color("#34447f")
+	var bottom := Color("#163a6d") if wet else Color("#171f4b")
+	Style.gradient_round_rect(self, inner, radius - 3.5, top, bottom, 8)
+	var bevel := inner.grow(-5.0)
+	if bevel.size.x > 8.0:
+		Style.outline_round_rect(self, bevel, maxf(radius - 8.0, 4.0), Color(1, 1, 1, 0.16 if wet else 0.10), 2.0, 6)
+	var gw := inner.size.x * 0.46
+	var gh := maxf(5.0, inner.size.y * 0.07)
+	Style.gradient_round_rect(self, Rect2(inner.position.x + (inner.size.x - gw) * 0.5, inner.position.y + inner.size.y * 0.075, gw, gh), gh * 0.5, Color(1, 1, 1, 0.20 if wet else 0.12), Color(1, 1, 1, 0.0), 4)
 
 	draw_set_transform(Vector2.ZERO, _angle, Vector2.ONE)
 	var reach := half + 0.5
-	var pipe_dark := Color("#0c1219")
-	var pipe_body := Color("#3c4f66")
-	var pipe_wet := Color("#39bdf5")
-	var inner := pipe_wet if wet else pipe_body
+	var pipe_outline := Color("#082a4c") if wet else Style.OUTLINE
+	var pipe_body := Color("#39bdf5") if wet else Color("#647ec0")
+	var pipe_hi := Color("#c4f6ff") if wet else Color("#a5bbf0")
 	for d in 4:
 		if (base_mask & (1 << d)) == 0:
 			continue
 		var edge := Vector2(float(DX[d]), float(DY[d])) * reach
-		draw_line(Vector2.ZERO, edge, pipe_dark, 36.0, true)
-		draw_line(Vector2.ZERO, edge, inner, 22.0, true)
-	draw_circle(Vector2.ZERO, 18.0, pipe_dark)
-	draw_circle(Vector2.ZERO, 12.0, inner)
+		if wet:
+			draw_line(Vector2.ZERO, edge, Color(0.35, 0.85, 1.0, 0.20), 46.0, true)
+		draw_line(Vector2.ZERO, edge, pipe_outline, 36.0, true)
+		draw_line(Vector2.ZERO, edge, pipe_body, 24.0, true)
+		draw_line(Vector2.ZERO, edge, pipe_hi, 7.0, true)
+	# Glossy joint.
+	if wet:
+		draw_circle(Vector2.ZERO, 27.0, Color(0.35, 0.85, 1.0, 0.18))
+	draw_circle(Vector2.ZERO, 20.0, pipe_outline)
+	draw_circle(Vector2.ZERO, 15.0, pipe_body)
+	draw_circle(Vector2(-4.0, -5.0), 5.0, Color(pipe_hi, 0.85))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	if is_source:
-		draw_circle(Vector2.ZERO, 15.0, Color("#0a1018"))
-		draw_circle(Vector2(0.0, 3.0), 6.5, Color("#8fe4ff"))
+		draw_circle(Vector2.ZERO, 24.0, Color(0.42, 0.85, 1.0, 0.22))
+		Style.gradient_circle(self, Vector2.ZERO, 17.5, Style.OUTLINE, Style.OUTLINE_DEEP, 28)
+		Style.gradient_circle(self, Vector2.ZERO, 13.5, Color("#c4f6ff"), Color("#2b9de0"), 28)
+		draw_circle(Vector2(0.0, 4.5), 4.2, Color("#0b2f55"))
 		draw_colored_polygon(
-			PackedVector2Array([Vector2(-7.5, 0.0), Vector2(7.5, 0.0), Vector2(0.0, -10.0)]),
-			Color("#8fe4ff")
+			PackedVector2Array([Vector2(-6.5, 1.0), Vector2(6.5, 1.0), Vector2(0.0, -9.0)]),
+			Color("#f2fdff")
 		)

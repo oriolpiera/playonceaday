@@ -1,14 +1,15 @@
 class_name BoltScrewView
 extends Node2D
-## Visual for one screw. Tap detection lives in the game controller.
+## Glossy dome screw. Tap detection lives in the game controller.
 
+const Style := preload("res://scripts/ui/arcade_style.gd")
 const DEFAULT_RADIUS := 24.0
 
 var screw_id := ""
 var plate_id := ""
 var plate_z := 0
 var color_hex := ""
-var screw_color := Color("#e74c3c")
+var screw_color := Color("#ff5d73")
 var radius := DEFAULT_RADIUS
 var locked := false
 var _shine := 0.0
@@ -28,15 +29,25 @@ func setup(s: Dictionary, z: int) -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2(2, 4), radius + 2.0, Color(0, 0, 0, 0.30))
-	draw_circle(Vector2.ZERO, radius + 2.0, Color("#1b222c"))
-	draw_circle(Vector2.ZERO, radius, screw_color)
-	draw_circle(Vector2(-radius * 0.28, -radius * 0.32), radius * 0.32, Color(1, 1, 1, 0.38))
-	var slot_col := screw_color.darkened(0.55)
+	# Ground shadow.
+	Style.fill_ellipse(self, Vector2(2.0, radius * 0.42), Vector2(radius * 1.02, radius * 0.36), Color(0.02, 0.02, 0.10, 0.32))
+	# Dark outline + glossy dome.
+	Style.gradient_circle(self, Vector2.ZERO, radius + 3.0, Style.OUTLINE, Style.OUTLINE_DEEP)
+	Style.gradient_circle(self, Vector2.ZERO, radius, screw_color.lightened(0.28), screw_color.darkened(0.26))
+	# Bottom shade rim.
+	draw_arc(Vector2.ZERO, radius * 0.80, deg_to_rad(28.0), deg_to_rad(152.0), 20, Color(screw_color.darkened(0.45), 0.50), radius * 0.14, true)
+	# Gloss + glint.
+	Style.fill_ellipse(self, Vector2(-radius * 0.26, -radius * 0.42), Vector2(radius * 0.38, radius * 0.20), Color(1, 1, 1, 0.34))
+	draw_circle(Vector2(-radius * 0.44, -radius * 0.48), radius * 0.10, Color(1, 1, 1, 0.65))
+	# Recessed cross slot.
+	var slot_col := screw_color.darkened(0.62)
+	var slot_w := maxf(4.0, radius * 0.22)
 	var a := Vector2(radius * 0.55, 0).rotated(deg_to_rad(28))
 	var b := Vector2(radius * 0.55, 0).rotated(deg_to_rad(118))
-	draw_line(-a, a, slot_col, 5.0, true)
-	draw_line(-b, b, slot_col, 5.0, true)
+	draw_line(-a, a, slot_col, slot_w, true)
+	draw_line(-b, b, slot_col, slot_w, true)
+	draw_line(-a + Vector2(1.0, 1.0), a + Vector2(1.0, 1.0), Color(1, 1, 1, 0.16), maxf(1.5, slot_w * 0.32), true)
+	draw_line(-b + Vector2(1.0, 1.0), b + Vector2(1.0, 1.0), Color(1, 1, 1, 0.16), maxf(1.5, slot_w * 0.32), true)
 	if _shine > 0.001:
 		draw_arc(Vector2.ZERO, radius + 8.0, 0.0, TAU, 32, Color(1, 1, 1, 0.55 * _shine), 4.0, true)
 

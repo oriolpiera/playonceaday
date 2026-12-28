@@ -1,9 +1,11 @@
 class_name BoltBoxView
 extends Node2D
-## Visual for one colour box in the tray (slots stacked vertically).
+## Glossy colour box in the tray (slots stacked vertically).
+
+const Style := preload("res://scripts/ui/arcade_style.gd")
 
 var color_hex := ""
-var box_color := Color("#e74c3c")
+var box_color := Color("#ff5d73")
 var capacity := 3
 var filled := 0
 var box_size := Vector2(150, 330)
@@ -36,23 +38,35 @@ func _compute_slots() -> void:
 
 func _draw() -> void:
 	var is_full := filled >= capacity
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#1e2632")
-	sb.set_corner_radius_all(20)
-	sb.border_color = box_color if is_full else box_color.lerp(Color("#1e2632"), 0.45)
-	sb.set_border_width_all(6 if is_full else 3)
-	draw_style_box(sb, Rect2(Vector2.ZERO, box_size))
+	var rect := Rect2(Vector2.ZERO, box_size)
+	# Drop shadow + dark rim.
+	Style.gradient_round_rect(self, Rect2(Vector2(0.0, 7.0), box_size), 24.0, Color(0.02, 0.02, 0.12, 0.40), Color(0.02, 0.02, 0.12, 0.24), 8)
+	Style.gradient_round_rect(self, rect, 24.0, Style.OUTLINE, Style.OUTLINE_DEEP, 8)
+	# Glossy tray body.
+	var inner := rect.grow(-4.0)
+	Style.gradient_round_rect(self, inner, 21.0, Color("#2a366d"), Color("#141a44"), 8)
+	# Colour ring: bright and thick when the box is ready/full.
+	var ring_col := box_color.lightened(0.10) if is_full else box_color.darkened(0.05)
+	if is_full:
+		Style.outline_round_rect(self, rect.grow(3.0), 26.0, Color(box_color.lightened(0.2), 0.32), 8.0, 8)
+	Style.outline_round_rect(self, inner, 21.0, ring_col, 6.0 if is_full else 3.2, 8)
+	# Inner bevel + top gloss.
+	var bevel := inner.grow(-9.0)
+	if bevel.size.x > 10.0 and bevel.size.y > 10.0:
+		Style.outline_round_rect(self, bevel, 14.0, Color(1, 1, 1, 0.08), 2.0, 8)
+	Style.gradient_round_rect(self, Rect2(inner.position.x + 14.0, inner.position.y + 6.0, inner.size.x - 28.0, 12.0), 6.0, Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.0), 4)
+
 	for i in capacity:
 		var c := slot_center(i)
 		if i < filled:
-			draw_circle(c, slot_r, box_color.darkened(0.55))
-			draw_circle(c, slot_r - 4.0, box_color)
-			draw_circle(c + Vector2(-slot_r * 0.30, -slot_r * 0.32), slot_r * 0.28, Color(1, 1, 1, 0.35))
-		elif i == filled:
-			draw_circle(c, slot_r, Color("#0f141c"))
-			draw_circle(c, slot_r - 5.0, Color("#151c26"))
+			Style.gradient_circle(self, c + Vector2(0.0, 3.0), slot_r + 2.0, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 28)
+			Style.gradient_circle(self, c, slot_r + 2.5, Style.OUTLINE, Style.OUTLINE_DEEP, 28)
+			Style.gradient_circle(self, c, slot_r, box_color.lightened(0.30), box_color.darkened(0.28), 28)
+			draw_circle(c + Vector2(-slot_r * 0.30, -slot_r * 0.34), slot_r * 0.18, Color(1, 1, 1, 0.58))
 		else:
-			draw_circle(c, slot_r, Color("#0f141c"))
+			Style.gradient_circle(self, c, slot_r, Color("#0d1334"), Color("#19224e"), 28)
+			var rim := Color(0.34, 0.42, 0.78, 0.62) if i == filled else Color(0.20, 0.26, 0.55, 0.50)
+			draw_arc(c, slot_r - 1.5, 0.0, TAU, 28, rim, 3.0, true)
 
 
 func slot_center(i: int) -> Vector2:

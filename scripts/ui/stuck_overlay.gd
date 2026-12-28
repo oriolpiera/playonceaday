@@ -17,7 +17,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.06, 0.09, 0.86)
+	dim.color = Color(0.03, 0.04, 0.12, 0.80)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -29,10 +29,13 @@ func _ready() -> void:
 
 	var panel := PanelContainer.new()
 	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color("#18202c")
-	psb.border_color = Color("#e74c3c").darkened(0.25)
-	psb.set_border_width_all(3)
-	psb.set_corner_radius_all(40)
+	psb.bg_color = Color("#202a5e")
+	psb.border_color = Color("#ff6b81")
+	psb.set_border_width_all(4)
+	psb.set_corner_radius_all(44)
+	psb.shadow_color = Color(0.02, 0.02, 0.12, 0.45)
+	psb.shadow_size = 18
+	psb.shadow_offset = Vector2(0, 10)
 	psb.content_margin_left = 56.0
 	psb.content_margin_right = 56.0
 	psb.content_margin_top = 48.0
@@ -46,7 +49,10 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 24)
 	panel.add_child(v)
 
-	v.add_child(Ui.label("STUCK!", 88, Color("#e74c3c").lightened(0.15)))
+	var title_lbl := Ui.label("STUCK!", 88, Color("#ff8a9e"))
+	title_lbl.add_theme_constant_override("outline_size", 14)
+	title_lbl.add_theme_color_override("font_outline_color", Color("#14204d"))
+	v.add_child(title_lbl)
 	v.add_child(Ui.label(str(_info.get("message", "No visible screw matches an open box.")), 38, Ui.TEXT))
 	v.add_child(Ui.label(str(_info.get("hint", "Try a different order.")), 34, Ui.MUTED))
 
@@ -54,7 +60,7 @@ func _ready() -> void:
 	spacer.custom_minimum_size = Vector2(0, 28)
 	v.add_child(spacer)
 
-	var retry_btn := Ui.button("TRY AGAIN", Ui.ACCENT, Color("#0e131b"), 42)
+	var retry_btn := Ui.button("TRY AGAIN", Ui.ACCENT, Color("#14204d"), 42)
 	retry_btn.pressed.connect(_on_retry)
 	v.add_child(retry_btn)
 

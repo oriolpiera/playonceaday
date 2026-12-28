@@ -1,11 +1,13 @@
 class_name PixelBlockView
 extends Node2D
-## One pixel cube of the picture. Exposed cubes are bright, inner ones dimmed.
+## One pixel cube of the picture, drawn as a glossy beveled gem.
+## Exposed cubes are bright and shiny, shielded inner ones are dimmed.
 
-const DIM_MIX := Color("#18202c")
+const Draw := preload("res://scripts/ui/arcade_style.gd")
+const DIM_TINT := Color("#283064")
 
-var color_hex := "#e74c3c"
-var color := Color("#e74c3c")
+var color_hex := "#ff4fa3"
+var color := Color("#ff4fa3")
 var cell_size := 140.0
 var hp := 1
 var exposed := true
@@ -53,22 +55,45 @@ func _set_flash(v: float) -> void:
 
 
 func _draw() -> void:
-	var half := cell_size * 0.5 - 4.0
-	var body := color if exposed else color.lerp(DIM_MIX, 0.55)
-	body = body.lerp(Color.WHITE, _flash * 0.6)
-	var border := body.lightened(0.28) if exposed else body.lightened(0.12)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = body
-	sb.border_color = border
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(int(cell_size * 0.14))
-	draw_style_box(sb, Rect2(-half, -half, half * 2.0, half * 2.0))
-	draw_circle(Vector2(-half * 0.45, -half * 0.48), cell_size * 0.07, Color(1, 1, 1, 0.22 if exposed else 0.08))
+	var half := cell_size * 0.5 - 3.0
+	var radius := cell_size * 0.20
+	var rect := Rect2(-half, -half, half * 2.0, half * 2.0)
+	var body := color
+	if not exposed:
+		body = color.darkened(0.46).lerp(DIM_TINT, 0.15)
+	body = body.lerp(Color.WHITE, clampf(_flash, 0.0, 1.0) * 0.65)
+
+	# Drop shadow.
+	Draw.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, cell_size * 0.055), rect.size), radius, Color(0.02, 0.03, 0.12, 0.42), Color(0.02, 0.03, 0.12, 0.28))
+	# Dark outline.
+	Draw.gradient_round_rect(self, rect, radius, body.darkened(0.64), body.darkened(0.64))
+	# Glossy gradient face.
+	var inset := maxf(2.0, cell_size * 0.045)
+	var inner := rect.grow(-inset)
+	var r_inner := maxf(radius - inset, 4.0)
+	Draw.gradient_round_rect(self, inner, r_inner, body.lightened(0.20), body.darkened(0.20))
+	# Inner bevel rim.
+	var bevel_inset := maxf(2.0, cell_size * 0.055)
+	var bevel := inner.grow(-bevel_inset)
+	if bevel.size.x > 4.0:
+		var alpha := 0.22 if exposed else 0.07
+		Draw.outline_round_rect(self, bevel, maxf(r_inner - bevel_inset, 3.0), Color(1, 1, 1, alpha), maxf(1.5, cell_size * 0.018))
+	if exposed:
+		# Top gloss capsule + specular dot.
+		var gw := inner.size.x * 0.56
+		var gh := inner.size.y * 0.16
+		var gx := inner.position.x + (inner.size.x - gw) * 0.5
+		var gy := inner.position.y + inner.size.y * 0.10
+		Draw.gradient_round_rect(self, Rect2(gx, gy, gw, gh), gh * 0.5, Color(1, 1, 1, 0.38), Color(1, 1, 1, 0.08))
+		draw_circle(Vector2(inner.position.x + inner.size.x * 0.18, inner.position.y + inner.size.y * 0.18), cell_size * 0.05, Color(1, 1, 1, 0.56))
+	else:
+		draw_circle(Vector2(inner.position.x + inner.size.x * 0.20, inner.position.y + inner.size.y * 0.20), cell_size * 0.045, Color(1, 1, 1, 0.10))
+
 	if hp > 1:
 		var font := ThemeDB.fallback_font
-		var fs := int(cell_size * 0.34)
+		var fs := int(cell_size * 0.36)
 		var text := str(hp)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		var pos := Vector2(-ts.x * 0.5, ts.y * 0.30)
-		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.5))
-		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.92))
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0.05, 0.07, 0.20, 0.85))
+		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.96))

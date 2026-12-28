@@ -99,7 +99,8 @@ games/lights_out/     generator, GF(2) solver, validator, tile view, controller
 games/pixel_pop/      rules (exposure/lap), generator, validator, views, controller
 games/sand_sort/      rules (conveyor resolve), DFS solver, generator, validator, views, controller
 scenes/               home.* (hub)
-scripts/ui/           ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button (shared)
+scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look),
+                      ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button
 scripts/fx/           juice.gd (shared)
 data/                 schedule.json + <game>/difficulty.json for each game
 tests/                headless + scene smoke suites

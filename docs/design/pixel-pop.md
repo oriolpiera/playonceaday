@@ -16,6 +16,7 @@ of their own colour, layers peel from the outside in, waiting bench capacity cre
 4. **Lap**: send a shooter → it repeatedly shoots the first exposed cube of its colour
    (row-major scan) while it has ammo and a matching exposed cube exists. Newly exposed cubes
    of the same colour can be hit in the same lap (cascade); hard cubes take 2 hits.
+   Visually the shooter runs a full lap around the board rail while resolving its hits.
    - ammo reaches 0 → shooter leaves the stage;
    - no matching exposed cube left and ammo remains → shooter parks on the bench (appended).
 5. **Legal sends**: a send is allowed if it does at least one hit, and (for the queue front)
@@ -44,7 +45,7 @@ of their own colour, layers peel from the outside in, waiting bench capacity cre
 }
 ```
 
-- `cells[i]`: palette index (0 red, 1 blue, 2 green, 3 yellow, 4 purple) for cell `y*size+x`.
+- `cells[i]`: palette index (0 pink, 1 blue, 2 green, 3 yellow, 4 purple) for cell `y*size+x`.
 - `pigs`: queue order. `solution`: `"q"` = send queue front, `"bN"` = send bench index N.
 
 ## 3. Generation (seeded, deterministic, guaranteed solvable)
@@ -79,7 +80,8 @@ Config: `data/pixel_pop/difficulty.json` (`bench_capacity`, `max_ammo`, `max_ext
 
 - `pixel_rules.gd` (exposure BFS, lap simulation, solution replay) — pure.
 - `pixel_generator.gd`, `pixel_validator.gd` — pure.
-- `pixel_block_view.gd`, `pixel_shooter_view.gd`, `pixel_bolt.gd`, `pixel_pop_game.gd` — views/controller.
+- `pixel_draw.gd`, `pixel_backdrop.gd`, `pixel_block_view.gd`, `pixel_shooter_view.gd`,
+  `pixel_bolt.gd`, `pixel_pop_game.gd` — glossy vector look and views/controller.
 - `tests/test_pixel_generator.gd`: exposure, laps, hard pixels, determinism, invariants,
   validator negatives, 500-seed sweep, 100-date daily sweep.
 - `tests/smoke_pixel_game.tscn`: full daily playthrough using the stored solution

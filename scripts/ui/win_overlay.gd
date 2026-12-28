@@ -17,7 +17,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.06, 0.09, 0.86)
+	dim.color = Color(0.03, 0.04, 0.12, 0.80)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -29,10 +29,13 @@ func _ready() -> void:
 
 	var panel := PanelContainer.new()
 	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color("#18202c")
-	psb.border_color = Color("#2c3a4f")
-	psb.set_border_width_all(3)
-	psb.set_corner_radius_all(40)
+	psb.bg_color = Color("#202a5e")
+	psb.border_color = Color("#9fb7ea")
+	psb.set_border_width_all(4)
+	psb.set_corner_radius_all(44)
+	psb.shadow_color = Color(0.02, 0.02, 0.12, 0.45)
+	psb.shadow_size = 18
+	psb.shadow_offset = Vector2(0, 10)
 	psb.content_margin_left = 56.0
 	psb.content_margin_right = 56.0
 	psb.content_margin_top = 48.0
@@ -46,8 +49,15 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 20)
 	panel.add_child(v)
 
-	v.add_child(Ui.label(str(_info.get("title", "BOARD CLEAR!")), 78, Ui.ACCENT))
-	v.add_child(Ui.label(Ui.format_time(int(_info.get("time_ms", 0))), 120, Ui.TEXT))
+	var title_lbl := Ui.label(str(_info.get("title", "BOARD CLEAR!")), 78, Color("#ffd45e"))
+	title_lbl.add_theme_constant_override("outline_size", 12)
+	title_lbl.add_theme_color_override("font_outline_color", Color("#14204d"))
+	v.add_child(title_lbl)
+
+	var time_lbl := Ui.label(Ui.format_time(int(_info.get("time_ms", 0))), 120, Color("#ffffff"))
+	time_lbl.add_theme_constant_override("outline_size", 14)
+	time_lbl.add_theme_color_override("font_outline_color", Color("#14204d"))
+	v.add_child(time_lbl)
 
 	var lines: Array = _info.get("lines", [])
 	for i in lines.size():
@@ -58,7 +68,7 @@ func _ready() -> void:
 	spacer.custom_minimum_size = Vector2(0, 28)
 	v.add_child(spacer)
 
-	var home_btn := Ui.button("BACK TO HOME", Ui.ACCENT, Color("#0e131b"), 42)
+	var home_btn := Ui.button("BACK TO HOME", Ui.ACCENT, Color("#14204d"), 42)
 	home_btn.pressed.connect(_on_home)
 	v.add_child(home_btn)
 

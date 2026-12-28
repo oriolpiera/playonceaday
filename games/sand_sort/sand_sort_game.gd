@@ -13,6 +13,8 @@ const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
 const Menu := preload("res://scripts/ui/hamburger_menu.gd")
 const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
+const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
+const Style := preload("res://scripts/ui/arcade_style.gd")
 
 const GAME_ID := "sand_sort"
 const BOARD := Vector2(1080.0, 1920.0)
@@ -127,40 +129,7 @@ func _prepare_level() -> void:
 
 
 func _build_scene() -> void:
-	var bg := ColorRect.new()
-	bg.color = Ui.BG
-	bg.size = BOARD
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.z_index = -100
-	add_child(bg)
-
-	# artwork panel
-	var art_panel := Panel.new()
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color("#18202c")
-	psb.set_corner_radius_all(36)
-	art_panel.add_theme_stylebox_override("panel", psb)
-	art_panel.position = Vector2(28, 248)
-	art_panel.size = Vector2(1024, 960)
-	art_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_panel.z_index = -90
-	add_child(art_panel)
-
-	# conveyor panel
-	var conv_panel := Panel.new()
-	var csb := StyleBoxFlat.new()
-	csb.bg_color = Color("#1b2432")
-	csb.border_color = Color("#2c3a4f")
-	csb.set_border_width_all(3)
-	csb.set_corner_radius_all(32)
-	conv_panel.add_theme_stylebox_override("panel", csb)
-	conv_panel.position = Vector2(CONV_X, CONV_Y)
-	conv_panel.size = Vector2(CONV_W, CONV_H)
-	conv_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	conv_panel.z_index = -20
-	add_child(conv_panel)
-
-	# board bucket slots
+	# board bucket geometry (slots are painted by the shared backdrop)
 	board_bucket_size = clampf(
 		minf(
 			(BOARD_AREA_W - BOARD_GAP * float(grid_cols - 1)) / float(grid_cols),
@@ -171,21 +140,22 @@ func _build_scene() -> void:
 	var grid_w := board_bucket_size * float(grid_cols) + BOARD_GAP * float(grid_cols - 1)
 	var grid_h := board_bucket_size * float(grid_rows) + BOARD_GAP * float(grid_rows - 1)
 	board_origin = Vector2((BOARD.x - grid_w) * 0.5, BOARD_GRID_CENTER_Y - grid_h * 0.5)
+	var slot_rects: Array[Rect2] = []
 	for i in total_buckets:
 		var c := board_bucket_pos(i)
-		var slot := Panel.new()
-		var ssb := StyleBoxFlat.new()
-		ssb.bg_color = Color("#1a222e")
-		ssb.border_color = Color("#2c3a4f")
-		ssb.set_border_width_all(3)
-		ssb.set_corner_radius_all(22)
-		slot.add_theme_stylebox_override("panel", ssb)
 		var ps := board_bucket_size + 12.0
-		slot.position = c - Vector2(ps, ps) * 0.5
-		slot.size = Vector2(ps, ps)
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.z_index = -10
-		add_child(slot)
+		slot_rects.append(Rect2(c - Vector2(ps, ps) * 0.5, Vector2(ps, ps)))
+
+	var backdrop = Backdrop.new()
+	backdrop.frame_rect = Rect2(28.0, 248.0, 1024.0, 960.0)
+	backdrop.frame_radius = 56.0
+	backdrop.tray_rect = Rect2(CONV_X, CONV_Y, CONV_W, CONV_H)
+	backdrop.tray_radius = 36.0
+	backdrop.bench_rects = slot_rects
+	backdrop.bench_radius = 24.0
+	backdrop.progress_pill_rect = Rect2(330.0, 190.0, 420.0, 46.0)
+	backdrop.z_index = -100
+	add_child(backdrop)
 
 	blocks_layer = Node2D.new()
 	add_child(blocks_layer)
@@ -200,30 +170,13 @@ func _build_scene() -> void:
 	ui_layer.layer = 10
 	add_child(ui_layer)
 
-	var title := Ui.label("SAND SORT", 42, Ui.MUTED)
-	title.position = Vector2(0, 44)
-	title.size = Vector2(BOARD.x, 52)
-	ui_layer.add_child(title)
-
-	var subtitle := Ui.label("DAILY" if mode == "daily" else "PRACTICE", 28, Ui.MUTED.darkened(0.15))
-	subtitle.position = Vector2(0, 92)
-	subtitle.size = Vector2(BOARD.x, 36)
-	ui_layer.add_child(subtitle)
-
-	time_label = Ui.label("00:00", 84, Ui.TEXT)
-	time_label.position = Vector2(0, 112)
-	time_label.size = Vector2(BOARD.x, 96)
+	ui_layer.add_child(Style.make_title("SAND SORT"))
+	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
+	time_label = Style.make_time("00:00")
 	ui_layer.add_child(time_label)
-
-	progress_label = Ui.label("", 30, Ui.MUTED)
-	progress_label.position = Vector2(0, 204)
-	progress_label.size = Vector2(BOARD.x, 38)
+	progress_label = Style.make_progress("")
 	ui_layer.add_child(progress_label)
-
-	var hint := Ui.label("Tap a bright bucket to send it to the conveyor", 26, Ui.MUTED.darkened(0.1))
-	hint.position = Vector2(0, 1874)
-	hint.size = Vector2(BOARD.x, 34)
-	ui_layer.add_child(hint)
+	ui_layer.add_child(Style.make_hint("Tap a bright bucket to send it to the conveyor"))
 
 
 func _build_board() -> void:

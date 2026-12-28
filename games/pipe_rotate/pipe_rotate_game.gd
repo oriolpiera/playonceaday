@@ -9,6 +9,8 @@ const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
 const Menu := preload("res://scripts/ui/hamburger_menu.gd")
 const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
+const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
+const Style := preload("res://scripts/ui/arcade_style.gd")
 
 const GAME_ID := "pipe_rotate"
 const BOARD := Vector2(1080.0, 1920.0)
@@ -74,23 +76,11 @@ func _consume_session() -> void:
 
 
 func _build_scene() -> void:
-	var bg := ColorRect.new()
-	bg.color = Ui.BG
-	bg.size = BOARD
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.z_index = -100
-	add_child(bg)
-
-	var panel := Panel.new()
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color("#18202c")
-	psb.set_corner_radius_all(36)
-	panel.add_theme_stylebox_override("panel", psb)
-	panel.position = Vector2(28, 240)
-	panel.size = Vector2(1024, 1160)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.z_index = -90
-	add_child(panel)
+	var backdrop = Backdrop.new()
+	backdrop.frame_rect = Rect2(28.0, 240.0, 1024.0, 1160.0)
+	backdrop.progress_pill_rect = Rect2(340.0, 190.0, 400.0, 46.0)
+	backdrop.z_index = -100
+	add_child(backdrop)
 
 	board_root = Node2D.new()
 	add_child(board_root)
@@ -103,24 +93,11 @@ func _build_scene() -> void:
 	ui_layer.layer = 10
 	add_child(ui_layer)
 
-	var title := Ui.label("PIPE ROTATE", 44, Ui.MUTED)
-	title.position = Vector2(0, 64)
-	title.size = Vector2(BOARD.x, 60)
-	ui_layer.add_child(title)
-
-	var subtitle := Ui.label("DAILY" if mode == "daily" else "PRACTICE", 30, Ui.MUTED.darkened(0.15))
-	subtitle.position = Vector2(0, 122)
-	subtitle.size = Vector2(BOARD.x, 40)
-	ui_layer.add_child(subtitle)
-
-	time_label = Ui.label("00:00", 96, Ui.TEXT)
-	time_label.position = Vector2(0, 150)
-	time_label.size = Vector2(BOARD.x, 110)
+	ui_layer.add_child(Style.make_title("PIPE ROTATE"))
+	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
+	time_label = Style.make_time("00:00")
 	ui_layer.add_child(time_label)
-
-	progress_label = Ui.label("0 / 0", 34, Ui.MUTED)
-	progress_label.position = Vector2(0, 272)
-	progress_label.size = Vector2(BOARD.x, 40)
+	progress_label = Style.make_progress("0 / 0")
 	ui_layer.add_child(progress_label)
 
 

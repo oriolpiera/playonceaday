@@ -1,13 +1,15 @@
 class_name UiStyle
 extends RefCounted
-## Minimal UI styling shared by the prototype screens.
+## Shared UI colors and flat-ish glossy button/label helpers.
 
-const BG := Color("#131923")
-const PANEL := Color("#1e2632")
-const TEXT := Color("#f2f5f9")
-const MUTED := Color("#8b98ab")
-const ACCENT := Color("#f1c40f")
-const SECONDARY := Color("#2c3a4f")
+const BG := Color("#191c46")
+const PANEL := Color("#1d285b")
+const TEXT := Color("#f2f5ff")
+const MUTED := Color("#a9b8e2")
+const ACCENT := Color("#ffc531")
+const SECONDARY := Color("#2b356b")
+const OUTLINE := Color("#12173c")
+const BORDER := Color("#5a6dae")
 
 
 static func button(text: String, bg: Color, text_color: Color = Color("#0e131b"), font_size: int = 40) -> Button:
@@ -18,6 +20,7 @@ static func button(text: String, bg: Color, text_color: Color = Color("#0e131b")
 	b.add_theme_font_size_override("font_size", font_size)
 	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(key, text_color)
+	var rim := bg.lightened(0.35)
 	for state in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = bg
@@ -25,9 +28,16 @@ static func button(text: String, bg: Color, text_color: Color = Color("#0e131b")
 			sb.bg_color = bg.lightened(0.10)
 		elif state == "pressed":
 			sb.bg_color = bg.darkened(0.12)
-		sb.set_corner_radius_all(26)
-		sb.content_margin_left = 24
-		sb.content_margin_right = 24
+		sb.border_color = rim
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(32)
+		sb.shadow_color = Color(0.02, 0.02, 0.12, 0.32)
+		sb.shadow_size = 8
+		sb.shadow_offset = Vector2(0, 5)
+		sb.content_margin_left = 28
+		sb.content_margin_right = 28
+		sb.content_margin_top = 14
+		sb.content_margin_bottom = 16
 		b.add_theme_stylebox_override(state, sb)
 	var focus := StyleBoxEmpty.new()
 	b.add_theme_stylebox_override("focus", focus)

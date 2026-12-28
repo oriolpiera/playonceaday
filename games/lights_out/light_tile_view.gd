@@ -1,12 +1,9 @@
 class_name LightTileView
 extends Node2D
-## Visual for one Lights Out cell: a rounded tile with a glowing bulb.
+## Glossy Lights Out tile with a glowing bulb.
 
+const Style := preload("res://scripts/ui/arcade_style.gd")
 const BULB_RATIO := 0.26
-const COL_OFF_BULB := Color("#243244")
-const COL_ON_BULB := Color("#ffd45e")
-const COL_OFF_BORDER := Color("#2c3a4f")
-const COL_ON_BORDER := Color("#f0c24b")
 
 var cell_size := 140.0
 var lit := false
@@ -44,19 +41,37 @@ func _set_glow(v: float) -> void:
 
 func _draw() -> void:
 	var half := cell_size * 0.5
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#182331").lerp(Color("#3a3320"), glow)
-	sb.border_color = COL_OFF_BORDER.lerp(COL_ON_BORDER, glow)
-	sb.set_border_width_all(3)
-	sb.set_corner_radius_all(20)
-	draw_style_box(sb, Rect2(-half + 5.0, -half + 5.0, cell_size - 10.0, cell_size - 10.0))
+	var rect := Rect2(-half + 5.0, -half + 5.0, cell_size - 10.0, cell_size - 10.0)
+	var radius := 22.0
+	var g := clampf(glow, 0.0, 1.0)
+	# Drop shadow.
+	Style.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, 4.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.30), Color(0.02, 0.02, 0.10, 0.20), 6)
+	# Warm halo when lit.
+	if g > 0.01:
+		Style.outline_round_rect(self, rect.grow(2.0), radius + 2.0, Color(1.0, 0.76, 0.26, 0.30 * g), 8.0, 8)
+	# Dark rim + glossy tile face.
+	Style.gradient_round_rect(self, rect, radius, Style.OUTLINE, Style.OUTLINE_DEEP, 8)
+	var inner := rect.grow(-3.5)
+	var top := Color("#2c376c").lerp(Color("#8a5c12"), g)
+	var bottom := Color("#141a44").lerp(Color("#43290a"), g)
+	Style.gradient_round_rect(self, inner, radius - 3.5, top, bottom, 8)
+	var bevel := inner.grow(-5.0)
+	if bevel.size.x > 8.0:
+		Style.outline_round_rect(self, bevel, maxf(radius - 8.0, 4.0), Color(1, 1, 1, 0.10 + 0.14 * g), 2.0, 6)
+	var rim_col := Color("#4a5c9a").lerp(Color("#ffd45e"), g)
+	Style.outline_round_rect(self, inner, radius - 3.5, rim_col, 3.0, 8)
+	var gw := inner.size.x * 0.46
+	var gh := maxf(5.0, inner.size.y * 0.07)
+	Style.gradient_round_rect(self, Rect2(inner.position.x + (inner.size.x - gw) * 0.5, inner.position.y + inner.size.y * 0.075, gw, gh), gh * 0.5, Color(1, 1, 1, 0.10 + 0.16 * g), Color(1, 1, 1, 0.0), 4)
 
+	# Bulb.
 	var r := cell_size * BULB_RATIO
-	if glow > 0.01:
-		draw_circle(Vector2.ZERO, r * (1.75 + 0.45 * glow), Color(1.0, 0.80, 0.30, 0.13 * glow))
-		draw_circle(Vector2.ZERO, r * 1.28, Color(1.0, 0.80, 0.30, 0.18 * glow))
-	draw_circle(Vector2.ZERO, r, COL_OFF_BULB.lerp(COL_ON_BULB, glow))
-	if glow > 0.05:
-		draw_circle(Vector2(-r * 0.30, -r * 0.32), r * 0.28, Color(1, 1, 1, 0.45 * glow))
-	else:
-		draw_circle(Vector2(-r * 0.30, -r * 0.32), r * 0.28, Color(1, 1, 1, 0.08))
+	if g > 0.01:
+		draw_circle(Vector2.ZERO, r * (1.75 + 0.45 * g), Color(1.0, 0.80, 0.30, 0.13 * g))
+		draw_circle(Vector2.ZERO, r * 1.28, Color(1.0, 0.80, 0.30, 0.18 * g))
+	Style.gradient_circle(self, Vector2.ZERO, r + 3.0, Style.OUTLINE, Style.OUTLINE_DEEP, 32)
+	var bulb_top := Color("#465899").lerp(Color("#fff5b0"), g)
+	var bulb_bottom := Color("#1c2552").lerp(Color("#ffb629"), g)
+	Style.gradient_circle(self, Vector2.ZERO, r, bulb_top, bulb_bottom, 32)
+	Style.fill_ellipse(self, Vector2(-r * 0.26, -r * 0.38), Vector2(r * 0.42, r * 0.24), Color(1, 1, 1, 0.16 + 0.36 * g))
+	draw_circle(Vector2(-r * 0.40, -r * 0.46), r * 0.13, Color(1, 1, 1, 0.20 + 0.48 * g))

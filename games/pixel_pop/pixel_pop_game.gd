@@ -7,6 +7,8 @@ const Daily := preload("res://core/daily_seed.gd")
 const ShooterView := preload("res://games/pixel_pop/pixel_shooter_view.gd")
 const BlockView := preload("res://games/pixel_pop/pixel_block_view.gd")
 const BoltView := preload("res://games/pixel_pop/pixel_bolt.gd")
+const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
+const Style := preload("res://scripts/ui/arcade_style.gd")
 const Juice := preload("res://scripts/fx/juice.gd")
 const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
 const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
@@ -19,7 +21,8 @@ const BOARD := Vector2(1080.0, 1920.0)
 const PLAY_CENTER := Vector2(540.0, 815.0)
 const GRID_MAX := 800.0
 const MAX_CELL := 160.0
-const ANCHOR := Vector2(540.0, 332.0)
+const TRACK_RECT := Rect2(100.0, 338.0, 880.0, 950.0)
+const TRACK_RADIUS := 90.0
 const BENCH_CENTER_Y := 1478.0
 const BENCH_SLOT_SIZE := Vector2(132.0, 140.0)
 const BENCH_GAP := 14.0
@@ -114,42 +117,24 @@ func _prepare_level() -> void:
 
 
 func _build_scene() -> void:
-	var bg := ColorRect.new()
-	bg.color = Ui.BG
-	bg.size = BOARD
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.z_index = -100
-	add_child(bg)
-
-	var panel := Panel.new()
-	var psb := StyleBoxFlat.new()
-	psb.bg_color = Color("#18202c")
-	psb.set_corner_radius_all(36)
-	panel.add_theme_stylebox_override("panel", psb)
-	panel.position = Vector2(28, 248)
-	panel.size = Vector2(1024, 1132)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.z_index = -90
-	add_child(panel)
-
-	# bench slots
+	# bench slots geometry (also painted by the backdrop)
 	var slot_w := BENCH_SLOT_SIZE.x
 	var slot_h := BENCH_SLOT_SIZE.y
 	var total_w := slot_w * float(bench_cap) + BENCH_GAP * float(bench_cap - 1)
 	bench_start_x = (BOARD.x - total_w) * 0.5
+	var bench_rects: Array[Rect2] = []
 	for i in bench_cap:
-		var slot := Panel.new()
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("#1a222e")
-		sb.border_color = Color("#2c3a4f")
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(22)
-		slot.add_theme_stylebox_override("panel", sb)
-		slot.position = Vector2(bench_start_x + float(i) * (slot_w + BENCH_GAP), BENCH_CENTER_Y - slot_h * 0.5)
-		slot.size = Vector2(slot_w, slot_h)
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.z_index = -10
-		add_child(slot)
+		bench_rects.append(Rect2(bench_start_x + float(i) * (slot_w + BENCH_GAP), BENCH_CENTER_Y - slot_h * 0.5, slot_w, slot_h))
+
+	var backdrop = Backdrop.new()
+	backdrop.frame_rect = Rect2(28.0, 248.0, 1024.0, 1132.0)
+	backdrop.bench_rects = bench_rects
+	backdrop.tray_rect = Rect2(56.0, 1656.0, 968.0, 148.0)
+	backdrop.track_rect = TRACK_RECT
+	backdrop.track_radius = TRACK_RADIUS
+	backdrop.progress_pill_rect = Rect2(340.0, 190.0, 400.0, 46.0)
+	backdrop.z_index = -100
+	add_child(backdrop)
 
 	board_root = Node2D.new()
 	add_child(board_root)
@@ -166,36 +151,15 @@ func _build_scene() -> void:
 	ui_layer.layer = 10
 	add_child(ui_layer)
 
-	var title := Ui.label("PIXEL POP", 42, Ui.MUTED)
-	title.position = Vector2(0, 44)
-	title.size = Vector2(BOARD.x, 52)
-	ui_layer.add_child(title)
-
-	var subtitle := Ui.label("DAILY" if mode == "daily" else "PRACTICE", 28, Ui.MUTED.darkened(0.15))
-	subtitle.position = Vector2(0, 92)
-	subtitle.size = Vector2(BOARD.x, 36)
-	ui_layer.add_child(subtitle)
-
-	time_label = Ui.label("00:00", 84, Ui.TEXT)
-	time_label.position = Vector2(0, 112)
-	time_label.size = Vector2(BOARD.x, 96)
+	ui_layer.add_child(Style.make_title("PIXEL POP"))
+	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
+	time_label = Style.make_time("00:00")
 	ui_layer.add_child(time_label)
-
-	progress_label = Ui.label("", 30, Ui.MUTED)
-	progress_label.position = Vector2(0, 204)
-	progress_label.size = Vector2(BOARD.x, 38)
+	progress_label = Style.make_progress("")
 	ui_layer.add_child(progress_label)
-
-	toast_label = Ui.label("", 30, Ui.ACCENT)
-	toast_label.position = Vector2(0, 1392)
-	toast_label.size = Vector2(BOARD.x, 36)
-	toast_label.modulate.a = 0.0
+	toast_label = Style.make_toast("")
 	ui_layer.add_child(toast_label)
-
-	var hint := Ui.label("Tap the front shooter or a waiting one", 26, Ui.MUTED.darkened(0.1))
-	hint.position = Vector2(0, 1874)
-	hint.size = Vector2(BOARD.x, 34)
-	ui_layer.add_child(hint)
+	ui_layer.add_child(Style.make_hint("Tap the front shooter or a waiting one"))
 
 
 func _build_board() -> void:
@@ -379,6 +343,62 @@ func _commit_lap(pig: Dictionary, dry: Dictionary, _source: String, _bench_idx: 
 	_animate_lap(pig, res, left, from_pos)
 
 
+func _track_point(t: float) -> Vector2:
+	# Point on the rounded board rail; t in [0, 1) goes clockwise from bottom center.
+	var rect: Rect2 = TRACK_RECT
+	var r: float = TRACK_RADIUS
+	var x := rect.position.x
+	var y := rect.position.y
+	var w := rect.size.x
+	var h := rect.size.y
+	var cx := x + w * 0.5
+	var arc := PI * r * 0.5
+	var seg_bottom_left := cx - (x + r)
+	var seg_side := h - 2.0 * r
+	var seg_top := w - 2.0 * r
+	var seg_bottom_right := (x + w - r) - cx
+	var total := seg_bottom_left + arc + seg_side + arc + seg_top + arc + seg_side + arc + seg_bottom_right
+	var d := fposmod(t, 1.0) * total
+	if d <= seg_bottom_left:
+		return Vector2(cx - d, y + h)
+	d -= seg_bottom_left
+	if d <= arc:
+		var a := PI * 0.5 + (d / arc) * (PI * 0.5)
+		return Vector2(x + r, y + h - r) + Vector2(cos(a), sin(a)) * r
+	d -= arc
+	if d <= seg_side:
+		return Vector2(x, y + h - r - d)
+	d -= seg_side
+	if d <= arc:
+		var a := PI + (d / arc) * (PI * 0.5)
+		return Vector2(x + r, y + r) + Vector2(cos(a), sin(a)) * r
+	d -= arc
+	if d <= seg_top:
+		return Vector2(x + r + d, y)
+	d -= seg_top
+	if d <= arc:
+		var a := PI * 1.5 + (d / arc) * (PI * 0.5)
+		return Vector2(x + w - r, y + r) + Vector2(cos(a), sin(a)) * r
+	d -= arc
+	if d <= seg_side:
+		return Vector2(x + w, y + r + d)
+	d -= seg_side
+	if d <= arc:
+		var a := (d / arc) * (PI * 0.5)
+		return Vector2(x + w - r, y + h - r) + Vector2(cos(a), sin(a)) * r
+	d -= arc
+	return Vector2(x + w - r - d, y + h)
+
+
+func _track_apply(t: float, node: Node2D, trail: Line2D) -> void:
+	var p := _track_point(t)
+	node.position = p
+	if trail != null:
+		trail.add_point(p)
+		while trail.get_point_count() > 18:
+			trail.remove_point(0)
+
+
 func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2) -> void:
 	var hex: String = Gen.PALETTE[int(pig["color"])]
 	AudioManager.play("send")
@@ -391,12 +411,32 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 	temp.z_index = 20
 	fx_layer.add_child(temp)
 	var tw := temp.create_tween()
-	tw.tween_property(temp, "position", ANCHOR, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(temp, "position", _track_point(0.0), 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	await tw.finished
 
-	var remaining := int(pig["ammo"])
+	# Fading motion trail behind the ball while it loops the board.
+	var trail := Line2D.new()
+	trail.width = 34.0
+	trail.joint_mode = Line2D.LINE_JOINT_ROUND
+	trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+	var trail_col := Color(hex).lightened(0.22)
+	trail_col.a = 0.30
+	trail.default_color = trail_col
+	trail.z_index = 19
+	trail.add_point(temp.position)
+	fx_layer.add_child(trail)
+
 	var hits: Array = res["hits"]
+	var n := hits.size()
+	var lap_time := maxf(0.75, 0.185 * float(n) + 0.25)
+	var hit_delay := lap_time * 0.35 / float(maxi(n, 1))
+	var move_tw := temp.create_tween()
+	move_tw.tween_method(_track_apply.bind(temp, trail), 0.0, 1.0, lap_time).set_trans(Tween.TRANS_LINEAR)
+
+	var remaining := int(pig["ammo"])
 	for h in hits:
+		await get_tree().create_timer(hit_delay).timeout
 		var cell_idx := int(h["cell"])
 		var center: Vector2 = block_centers[cell_idx]
 		remaining -= 1
@@ -404,7 +444,7 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 		AudioManager.play("shoot", 1.0 + 0.05 * float(remaining % 3), -4.0)
 		var bolt: PixelBolt = BoltView.new()
 		bolt.setup(hex)
-		bolt.position = ANCHOR
+		bolt.position = temp.position
 		bolt.z_index = 25
 		fx_layer.add_child(bolt)
 		var btw := bolt.create_tween()
@@ -420,6 +460,14 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 			Juice.dust(fx_layer, center, Color(hex).lightened(0.25))
 		_refresh_progress()
 		await get_tree().create_timer(0.03).timeout
+
+	# Let the ball finish its lap around the board.
+	if move_tw.is_running():
+		await move_tw.finished
+
+	var trail_tw := trail.create_tween()
+	trail_tw.tween_property(trail, "modulate:a", 0.0, 0.16)
+	trail_tw.tween_callback(trail.queue_free)
 
 	if left <= 0:
 		AudioManager.play("pop", 0.75, -6.0)

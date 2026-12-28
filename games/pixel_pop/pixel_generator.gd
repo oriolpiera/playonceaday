@@ -14,7 +14,7 @@ extends RefCounted
 
 const CONFIG_PATH := "res://data/pixel_pop/difficulty.json"
 const Rules := preload("res://games/pixel_pop/pixel_rules.gd")
-const PALETTE := ["#e74c3c", "#3498db", "#2ecc71", "#f1c40f", "#9b59b6"]
+const PALETTE := ["#ff4fa3", "#3d9bff", "#22d39a", "#ffc531", "#a56bff"]
 
 static var _config: Dictionary = {}
 
