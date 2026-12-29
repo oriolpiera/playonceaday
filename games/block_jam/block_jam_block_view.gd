@@ -10,7 +10,11 @@ var block_w := 1
 var block_h := 1
 var cell_size := 100.0
 var selected := false
-var wobbling := false
+var wobble_offset := Vector2.ZERO:
+	set(v):
+		wobble_offset = v
+		queue_redraw()
+var _wobble_tw: Tween
 
 
 func setup(hex: String, w: int, h: int, p_cell_size: float) -> void:
@@ -30,18 +34,24 @@ func set_selected(v: bool) -> void:
 
 
 func wobble() -> void:
-	if wobbling:
-		return
-	wobbling = true
-	var base := position
-	var tw := create_tween()
+	if _wobble_tw != null and _wobble_tw.is_valid():
+		_wobble_tw.kill()
+	wobble_offset = Vector2.ZERO
+	_wobble_tw = create_tween()
 	for off in [Vector2(-8.0, 0.0), Vector2(8.0, 0.0), Vector2(-6.0, 0.0), Vector2(6.0, 0.0)]:
-		tw.tween_property(self, "position", base + off, 0.035)
-	tw.tween_property(self, "position", base, 0.035)
-	tw.tween_callback(func() -> void: wobbling = false)
+		_wobble_tw.tween_property(self, "wobble_offset", off, 0.035)
+	_wobble_tw.tween_property(self, "wobble_offset", Vector2.ZERO, 0.035)
+
+
+func stop_wobble() -> void:
+	if _wobble_tw != null and _wobble_tw.is_valid():
+		_wobble_tw.kill()
+	_wobble_tw = null
+	wobble_offset = Vector2.ZERO
 
 
 func _draw() -> void:
+	draw_set_transform(wobble_offset, 0.0, Vector2.ONE)
 	var w := float(block_w) * cell_size
 	var h := float(block_h) * cell_size
 	var margin := maxf(3.0, cell_size * 0.045)

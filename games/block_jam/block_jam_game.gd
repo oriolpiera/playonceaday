@@ -424,6 +424,8 @@ func _animate_move(block_id: int, res: Dictionary) -> void:
 	var view = block_views[block_id]
 	var exited := bool(res["exited"])
 	var dir := int(res["dir"])
+	if view != null:
+		view.stop_wobble()
 	if exited:
 		AudioManager.play("send", 1.0, -3.0)
 		var gate: Dictionary = res.get("gate", {})

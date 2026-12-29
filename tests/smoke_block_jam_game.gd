@@ -97,6 +97,13 @@ func _ready() -> void:
 	check(int(game2.blocks_logic[0]["x"]) == pos_before.x and int(game2.blocks_logic[0]["y"]) == pos_before.y, "block state unchanged")
 	check(game2.block_views[0].position == view_pos_before, "view unchanged by blocked move")
 	check(not game2._try_move(0, 1, 0, true), "mismatched gate exit rejected")
+	# A rejected move's wobble must be draw-only and must not fight a following slide.
+	game2._reject_move(0)
+	check(game2._try_move(0, 2, 1, false), "slide accepted during wobble")
+	await _wait_idle(game2)
+	await get_tree().create_timer(0.3).timeout
+	check(game2.block_views[0].position == game2.block_pos(0, 3), "wobble cannot pull moved block back to old cell")
+	check(int(game2.blocks_logic[0]["y"]) == 3, "block logic moved to y3")
 	check(not game2._try_move(1, 0, 0, true), "blocked/mismatched top exit rejected")
 	check(game2._try_move(0, 0, 0, true), "matching gate exit accepted")
 	await _wait_idle(game2)
