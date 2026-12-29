@@ -250,6 +250,39 @@ func test_rejects_bad_levels() -> void:
 	blocked_by_obstacle["obstacles"] = [[3, 0], [3, 2]]
 	check(not Validator.validate(blocked_by_obstacle)["ok"], "obstacle-blocked solution rejected")
 
+	var fractional_rows: Dictionary = JSON.parse_string(JSON.stringify(blocked_tiny))
+	fractional_rows["rows"] = 4.5
+	check(not Validator.validate(fractional_rows)["ok"], "fractional rows rejected")
+
+	var fractional_cols: Dictionary = JSON.parse_string(JSON.stringify(blocked_tiny))
+	fractional_cols["cols"] = 4.5
+	check(not Validator.validate(fractional_cols)["ok"], "fractional cols rejected")
+
+	var fractional_obstacle: Dictionary = JSON.parse_string(JSON.stringify(blocked_tiny))
+	fractional_obstacle["obstacles"] = [[3.5, 0]]
+	check(not Validator.validate(fractional_obstacle)["ok"], "fractional obstacle coordinate rejected")
+
+	var fractional_vehicle_fields := {
+		"id": 0.5, "row": 1.5, "col": 0.5, "dir": 1.5, "length": 2.5, "color": 0.5,
+	}
+	for field in fractional_vehicle_fields:
+		var fractional_vehicle: Dictionary = JSON.parse_string(JSON.stringify(blocked_tiny))
+		(fractional_vehicle["vehicles"] as Array)[0][field] = fractional_vehicle_fields[field]
+		check(not Validator.validate(fractional_vehicle)["ok"], "fractional vehicle %s rejected" % field)
+
+	var fractional_solution: Dictionary = JSON.parse_string(JSON.stringify(blocked_tiny))
+	fractional_solution["solution"] = [1.5, 0]
+	check(not Validator.validate(fractional_solution)["ok"], "fractional solution id rejected")
+
+	var whole_floats: Dictionary = JSON.parse_string(JSON.stringify(blocked_tiny))
+	whole_floats["rows"] = 4.0
+	whole_floats["cols"] = 4.0
+	whole_floats["obstacles"] = [[3.0, 0.0]]
+	for field in fractional_vehicle_fields:
+		(whole_floats["vehicles"] as Array)[0][field] = float((blocked_tiny["vehicles"] as Array)[0][field])
+	whole_floats["solution"] = [1.0, 0.0]
+	check(Validator.validate(whole_floats)["ok"], "whole-valued floats accepted")
+
 
 func test_sweep() -> void:
 	print("== parking jam sweep: %d seeds x 6 difficulties ==" % SEEDS_PER_DIFFICULTY)

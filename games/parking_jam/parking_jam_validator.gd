@@ -5,8 +5,13 @@ extends RefCounted
 const Rules := preload("res://games/parking_jam/parking_jam_rules.gd")
 
 
-static func _is_number(v: Variant) -> bool:
-	return (v is int) or (v is float)
+static func _is_whole_number(v: Variant) -> bool:
+	if v is int:
+		return true
+	if v is float:
+		var f := float(v)
+		return is_finite(f) and floor(f) == f
+	return false
 
 
 static func validate(level: Dictionary) -> Dictionary:
@@ -20,8 +25,8 @@ static func validate(level: Dictionary) -> Dictionary:
 	if str(level["game"]) != "parking_jam":
 		errors.append("wrong game id: %s" % str(level["game"]))
 
-	if not _is_number(level["rows"]) or not _is_number(level["cols"]):
-		errors.append("rows/cols must be numbers")
+	if not _is_whole_number(level["rows"]) or not _is_whole_number(level["cols"]):
+		errors.append("rows/cols must be whole numbers")
 		return {"ok": false, "errors": errors}
 	var rows := int(level["rows"])
 	var cols := int(level["cols"])
@@ -38,8 +43,8 @@ static func validate(level: Dictionary) -> Dictionary:
 				errors.append("obstacle is not a [row, col] pair")
 				continue
 			var pair: Array = raw
-			if not _is_number(pair[0]) or not _is_number(pair[1]):
-				errors.append("obstacle coordinates must be numbers")
+			if not _is_whole_number(pair[0]) or not _is_whole_number(pair[1]):
+				errors.append("obstacle coordinates must be whole numbers")
 				continue
 			var r := int(pair[0])
 			var c := int(pair[1])
@@ -72,8 +77,8 @@ static func validate(level: Dictionary) -> Dictionary:
 				errors.append("vehicle %d missing key: %s" % [idx, key])
 		if not (v.has("id") and v.has("row") and v.has("col") and v.has("dir") and v.has("length") and v.has("color")):
 			continue
-		if not (_is_number(v["id"]) and _is_number(v["row"]) and _is_number(v["col"]) and _is_number(v["dir"]) and _is_number(v["length"]) and _is_number(v["color"])):
-			errors.append("vehicle %d has non-numeric fields" % idx)
+		if not (_is_whole_number(v["id"]) and _is_whole_number(v["row"]) and _is_whole_number(v["col"]) and _is_whole_number(v["dir"]) and _is_whole_number(v["length"]) and _is_whole_number(v["color"])):
+			errors.append("vehicle %d fields must be whole numbers" % idx)
 			continue
 		var id := int(v["id"])
 		if id < 0 or id >= vehicles.size():
@@ -109,8 +114,8 @@ static func validate(level: Dictionary) -> Dictionary:
 		return {"ok": false, "errors": errors}
 	var solution: Array = level["solution"]
 	for raw_id in solution:
-		if not _is_number(raw_id):
-			errors.append("solution contains a non-numeric vehicle id")
+		if not _is_whole_number(raw_id):
+			errors.append("solution contains a non-integer vehicle id")
 			return {"ok": false, "errors": errors}
 	if solution.size() != vehicles.size():
 		errors.append("solution length %d != vehicle count %d" % [solution.size(), vehicles.size()])
