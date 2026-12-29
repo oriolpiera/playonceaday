@@ -57,6 +57,8 @@ static func validate(level: Dictionary) -> Dictionary:
 			errors.append("shelf %d is not an array" % s)
 			continue
 		var stack: Array = shelf
+		if stack.is_empty():
+			errors.append("shelf %d is empty" % s)
 		if stack.size() > capacity:
 			errors.append("shelf %d over capacity (%d > %d)" % [s, stack.size(), capacity])
 		var per_kind: Dictionary = {}

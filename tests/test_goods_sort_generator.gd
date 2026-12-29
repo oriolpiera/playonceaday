@@ -206,6 +206,17 @@ func test_rejects_bad_levels() -> void:
 	starting_triple["shelves"][0] = [0, 0, 0]
 	check(not bool(Validator.validate(starting_triple)["ok"]), "initial triple on shelf rejected")
 
+	var empty_shelf: Dictionary = {
+		"version": 1, "game": "goods_sort", "seed": 1, "difficulty": 1,
+		"shelf_count": 3, "shelf_capacity": 4, "item_kinds": 1,
+		"shuffle_depth": 0, "triple_count": 1,
+		"shelves": [[0, 0], [0], []],
+		"solution": [[1, 0]],
+	}
+	var empty_res := Validator.validate(empty_shelf)
+	check(not bool(empty_res["ok"]), "empty starting shelf rejected")
+	check(str(empty_res["errors"]).contains("is empty"), "empty shelf error reported")
+
 	var bad_triple_count: Dictionary = JSON.parse_string(JSON.stringify(base))
 	bad_triple_count["triple_count"] = int(bad_triple_count["triple_count"]) + 1
 	check(not bool(Validator.validate(bad_triple_count)["ok"]), "triple_count mismatch rejected")
