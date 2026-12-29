@@ -45,6 +45,7 @@ var level_override: Dictionary = {}  # test hook
 
 # views
 var cube_view: Node2D
+var back_fx_layer: Node2D
 var fx_layer: Node2D
 var ui_layer: CanvasLayer
 var time_label: Label
@@ -111,6 +112,10 @@ func _build_scene() -> void:
 	backdrop.progress_pill_rect = Rect2(330.0, 190.0, 420.0, 46.0)
 	backdrop.z_index = -100
 	add_child(backdrop)
+
+	back_fx_layer = Node2D.new()
+	back_fx_layer.z_index = -1
+	add_child(back_fx_layer)
 
 	cube_view = ViewScript.new()
 	cube_view.setup(arrows_def, alive, face_size, CUBE_CENTER, CUBE_SCALE)
@@ -254,21 +259,28 @@ func _try_remove(arrow_id: int) -> bool:
 	cube_view.begin_frame()
 	busy = true
 
-	var fly = FlyView.new()
-	fly.setup(cube_view, int(arrow["dir"]), cells.duplicate())
-	fx_layer.add_child(fly)
+	var front_fly = FlyView.new()
+	front_fly.setup(cube_view, int(arrow["dir"]), cells.duplicate(), false)
+	fx_layer.add_child(front_fly)
+	var back_fly = FlyView.new()
+	back_fly.setup(cube_view, int(arrow["dir"]), cells.duplicate(), true)
+	back_fx_layer.add_child(back_fly)
 	AudioManager.play("send", 1.0 + 0.07 * float(int(arrow["dir"])), -4.0)
-	_animate_fly(fly)
+	_animate_fly(front_fly, back_fly)
 	return true
 
 
-func _animate_fly(fly: Node2D) -> void:
-	var duration := clampf(0.40 + float(fly.path_len) * 0.06, 0.45, 0.75)
-	var tw := fly.create_tween()
-	tw.tween_property(fly, "progress", 1.0, duration).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+func _animate_fly(front_fly: Node2D, back_fly: Node2D) -> void:
+	var duration := clampf(0.40 + float(front_fly.path_len) * 0.06, 0.45, 0.75)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(front_fly, "progress", 1.0, duration).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(back_fly, "progress", 1.0, duration).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	await tw.finished
-	if is_instance_valid(fly):
-		fly.queue_free()
+	if is_instance_valid(front_fly):
+		front_fly.queue_free()
+	if is_instance_valid(back_fly):
+		back_fly.queue_free()
 	await get_tree().create_timer(0.025).timeout
 	busy = false
 	_refresh_progress()

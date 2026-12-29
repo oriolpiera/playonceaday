@@ -26,8 +26,10 @@ Pure 2D orthographic projection (no Godot 3D nodes); drag to rotate the cube.
    arrow flashes it red and shakes the cube.
 6. **Release animation**: the whole arrow slides along its own drawn path like a snake
    (tail follows bends and cube edges), then continues straight out along the head's exit
-   ray. Shafts, caps and heads are drawn in face-local coordinates through the face's
-   affine transform so they foreshorten with the cells at grazing angles.
+   ray. Sections on visible faces are drawn above the cube; sections on hidden faces are
+   drawn behind it and appear only once they clear the cube silhouette. Shafts, caps and
+   heads are drawn in face-local coordinates through the face's affine transform so they
+   foreshorten with the cells at grazing angles.
 7. **Win**: every arrow on all 6 faces is freed. **Stuck**: no arrow has a clear exit while
    arrows remain (only possible on injected/malformed levels; generated levels are
    guaranteed solvable) -> `STUCK!` overlay.
