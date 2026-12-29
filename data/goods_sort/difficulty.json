@@ -1,0 +1,12 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "difficulties": [
+    { "level": 1, "shelf_count": 5, "shelf_capacity": 4, "item_kinds": 3, "triple_count": 4, "shuffle_depth": 0 },
+    { "level": 2, "shelf_count": 5, "shelf_capacity": 4, "item_kinds": 4, "triple_count": 5, "shuffle_depth": 1 },
+    { "level": 3, "shelf_count": 6, "shelf_capacity": 4, "item_kinds": 4, "triple_count": 6, "shuffle_depth": 2 },
+    { "level": 4, "shelf_count": 6, "shelf_capacity": 5, "item_kinds": 5, "triple_count": 9, "shuffle_depth": 3 },
+    { "level": 5, "shelf_count": 7, "shelf_capacity": 5, "item_kinds": 5, "triple_count": 10, "shuffle_depth": 4 },
+    { "level": 6, "shelf_count": 7, "shelf_capacity": 5, "item_kinds": 6, "triple_count": 11, "shuffle_depth": 5 }
+  ]
+}
