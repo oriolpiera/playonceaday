@@ -5,6 +5,7 @@ extends SceneTree
 const Gen := preload("res://games/pixel_pop/pixel_generator.gd")
 const Validator := preload("res://games/pixel_pop/pixel_validator.gd")
 const Rules := preload("res://games/pixel_pop/pixel_rules.gd")
+const Pictures := preload("res://games/pixel_pop/pixel_pictures.gd")
 const Daily := preload("res://core/daily_seed.gd")
 
 const SEEDS_PER_DIFFICULTY := 100
@@ -16,9 +17,11 @@ var _checks := 0
 func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	test_exposure()
+	test_pictures()
 	test_determinism()
 	test_invariants()
 	test_rejects_bad_levels()
+	test_parallel_queue_replay()
 	test_sweep()
 	test_daily()
 	print("\n%d checks, %d failures, %d ms" % [_checks, _failures, Time.get_ticks_msec() - t0])
@@ -84,6 +87,63 @@ func test_exposure() -> void:
 	check(alive == 2, "6 cells destroyed by 8 hits (2 of them spent on the hard pixel), got %d alive" % alive)
 
 
+func test_pictures() -> void:
+	print("== pixel pictures ==")
+	var buckets := {1: [4, 3], 2: [5, 4], 3: [5, 4], 4: [6, 4], 5: [6, 5], 6: [7, 5]}
+	for d in range(1, 7):
+		var size: int = buckets[d][0]
+		var colors: int = buckets[d][1]
+		var pool := Pictures.for_bucket(size, colors)
+		check(pool.size() >= 2, "d=%d has 2+ pictures for %dx%d %d colours" % [d, size, size, colors])
+		var seen_pictures := {}
+		for s in 12:
+			var lvl := Gen.generate(s * 977 + d, d)
+			var pic_name := str(lvl["picture"])
+			var pic := Pictures.by_name(pic_name)
+			check(not pic.is_empty(), "d=%d picture name resolves: %s" % [d, pic_name])
+			seen_pictures[pic_name] = true
+			check(Pictures.size_of(pic) == size, "picture %s size matches" % pic_name)
+			check(Pictures.color_count_of(pic) == colors, "picture %s uses exactly %d colours" % [pic_name, colors])
+			var expected := Pictures.cells_for(pic)
+			var ok_cells := true
+			for i in expected.size():
+				if int(lvl["cells"][i]) != int(expected[i]):
+					ok_cells = false
+					break
+			check(ok_cells, "level cells match picture %s" % pic_name)
+		check(seen_pictures.size() >= 2, "d=%d seeds rotate between pictures (%d seen)" % [d, seen_pictures.size()])
+
+
+func test_parallel_queue_replay() -> void:
+	print("== parallel queues replay ==")
+	var level := {
+		"version": 1, "game": "pixel_pop", "seed": 1, "difficulty": 1,
+		"size": 3, "colors": 2, "bench_capacity": 5,
+		"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0],
+		"hp": [1, 1, 1, 1, 1, 1, 1, 1, 1],
+		"queues": [
+			[{"color": 0, "ammo": 5}],
+			[{"color": 1, "ammo": 4}],
+		],
+		"par": 2,
+		"solution": ["q1", "q0"],
+	}
+	# q1 clears the 4 exposed blue pixels first, then q0 clears the 5 pinks.
+	var res := Rules.replay(level)
+	check(res["ok"], "two parallel queues replay ok: %s" % str(res["errors"]))
+	# wrong order: q0 can hit its pinks first (4 exposed pinks) and park 1 on the bench,
+	# but the recorded q0/q1 order changes state; q0 from empty queue must fail.
+	var bad := level.duplicate(true)
+	bad["solution"] = ["q0", "q0"]
+	bad["par"] = 2
+	var res2 := Rules.replay(bad)
+	check(not res2["ok"], "sending an exhausted queue is rejected")
+	var bad_idx := level.duplicate(true)
+	bad_idx["solution"] = ["q9", "q0"]
+	var res3 := Rules.replay(bad_idx)
+	check(not res3["ok"], "invalid queue index is rejected")
+
+
 func test_determinism() -> void:
 	print("== pixel determinism ==")
 	for d in range(1, 7):
@@ -105,7 +165,17 @@ func test_invariants() -> void:
 		check(str(lvl["game"]) == "pixel_pop", "game id")
 		check(int(lvl["size"]) == int(sizes[d]), "d=%d size" % d)
 		check(int(lvl["colors"]) == int(cols[d]), "d=%d colors" % d)
-		check((lvl["pigs"] as Array).size() >= 1, "d=%d has pigs" % d)
+		var queues: Array = lvl["queues"]
+		check(queues.size() == int(Gen.load_config()["queue_count"]), "d=%d parallel queue count" % d)
+		var total_pigs := 0
+		var non_empty_queues := 0
+		for qarr in queues:
+			total_pigs += (qarr as Array).size()
+			if not (qarr as Array).is_empty():
+				non_empty_queues += 1
+		check(total_pigs >= 1, "d=%d has pigs" % d)
+		check(non_empty_queues == queues.size(), "d=%d every parallel queue starts with a shooter" % d)
+		check((lvl["solution"] as Array).size() >= 1, "d=%d has solution" % d)
 		check(int(lvl["par"]) == (lvl["solution"] as Array).size(), "d=%d par == solution length" % d)
 		var res := Validator.validate(lvl)
 		check(res["ok"], "d=%d valid: %s" % [d, str(res["errors"])])
@@ -130,8 +200,16 @@ func test_rejects_bad_levels() -> void:
 	check(not Validator.validate(bad_par)["ok"], "wrong par rejected")
 
 	var bad_ammo: Dictionary = JSON.parse_string(JSON.stringify(base))
-	((bad_ammo["pigs"] as Array)[0] as Dictionary)["ammo"] = int(((bad_ammo["pigs"] as Array)[0] as Dictionary)["ammo"]) + 1
+	(((bad_ammo["queues"] as Array)[0] as Array)[0] as Dictionary)["ammo"] = int((((bad_ammo["queues"] as Array)[0] as Array)[0] as Dictionary)["ammo"]) + 1
 	check(not Validator.validate(bad_ammo)["ok"], "ammo/hp mismatch rejected")
+
+	var bad_queue_count: Dictionary = JSON.parse_string(JSON.stringify(base))
+	(bad_queue_count["queues"] as Array).pop_back()
+	check(not Validator.validate(bad_queue_count)["ok"], "missing parallel queue rejected")
+
+	var bad_picture: Dictionary = JSON.parse_string(JSON.stringify(base))
+	(bad_picture["cells"] as Array)[0] = int((bad_picture["cells"] as Array)[0]) + 1 if int((bad_picture["cells"] as Array)[0]) + 1 < int(bad_picture["colors"]) else int((bad_picture["cells"] as Array)[0]) - 1
+	check(not Validator.validate(bad_picture)["ok"], "cells not matching picture rejected")
 
 	var bad_solution: Dictionary = JSON.parse_string(JSON.stringify(base))
 	(bad_solution["solution"] as Array).pop_back()
@@ -170,8 +248,11 @@ func test_sweep() -> void:
 					printerr("  seed=%d d=%d errors=%s" % [seed_value, d, str(res["errors"])])
 			min_par = mini(min_par, int(lvl["par"]))
 			max_par = maxi(max_par, int(lvl["par"]))
-			min_pigs = mini(min_pigs, (lvl["pigs"] as Array).size())
-			max_pigs = maxi(max_pigs, (lvl["pigs"] as Array).size())
+			var total_pigs := 0
+			for qarr in lvl["queues"]:
+				total_pigs += (qarr as Array).size()
+			min_pigs = mini(min_pigs, total_pigs)
+			max_pigs = maxi(max_pigs, total_pigs)
 		check(bad == 0, "pixel d=%d all seeds valid (bad=%d)" % [d, bad])
 		print("  d=%d  pigs=%d..%d  par=%d..%d  invalid=%d  %d ms" % [d, min_pigs, max_pigs, min_par, max_par, bad, Time.get_ticks_msec() - t0])
 

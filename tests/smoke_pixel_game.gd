@@ -35,7 +35,12 @@ func _ready() -> void:
 	check(game.size == exp_size and game.cells_alive == exp_cells, "daily is %dx%d (%d pixels)" % [exp_size, exp_size, exp_cells])
 	check(game.bench_cap == 5, "bench capacity 5")
 	check(game.bench.is_empty(), "bench starts empty")
-	check(game.queue.size() == (game.level["pigs"] as Array).size(), "queue holds all pigs")
+	check(game.queues.size() == 3, "three parallel queues")
+	var total_pigs := 0
+	for qarr in game.queues:
+		total_pigs += (qarr as Array).size()
+		check(not (qarr as Array).is_empty(), "each parallel queue starts non-empty")
+	check(total_pigs == _total_pigs(game.level["queues"]), "queues hold all pigs")
 	check(game.par > 0, "par positive")
 
 	var actions: Array = game.level["solution"]
@@ -44,7 +49,8 @@ func _ready() -> void:
 	check(game.finished, "game finished after solution")
 	check(game.cells_alive == 0, "board cleared")
 	check(game.taps == game.par, "taps == par (%d vs %d)" % [game.taps, game.par])
-	check(game.queue.is_empty(), "queue empty at end")
+	for qarr in game.queues:
+		check((qarr as Array).is_empty(), "parallel queue empty at end")
 	check(game.bench.is_empty(), "bench empty at end")
 
 	await get_tree().create_timer(0.6).timeout
@@ -59,9 +65,9 @@ func _ready() -> void:
 	check(not SaveManager.is_daily_done("lights_out", TEST_DATE), "lights_out untouched")
 
 	# input is ignored after finishing
-	var before := [game.taps, game.queue.size(), game.cells_alive]
-	game._try_send_queue()
-	check(game.taps == before[0] and game.queue.size() == before[1] and game.cells_alive == before[2], "taps ignored after finish")
+	var before := [game.taps, _total_pigs(game.queues), game.cells_alive]
+	game._try_send_queue(0)
+	check(game.taps == before[0] and _total_pigs(game.queues) == before[1] and game.cells_alive == before[2], "taps ignored after finish")
 
 	game.queue_free()
 	await get_tree().process_frame
@@ -72,9 +78,10 @@ func _ready() -> void:
 		"size": 3, "colors": 2, "bench_capacity": 1,
 		"cells": [0, 0, 0, 0, 1, 0, 0, 0, 0],
 		"hp": [1, 1, 1, 1, 1, 1, 1, 1, 1],
-		"pigs": [
-			{"color": 0, "ammo": 9},
-			{"color": 1, "ammo": 2},
+		"queues": [
+			[{"color": 0, "ammo": 9}],
+			[{"color": 1, "ammo": 2}],
+			[{"color": 0, "ammo": 1}],
 		],
 		"par": 2,
 		"solution": [],
@@ -85,16 +92,19 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(game2.cells_alive == 9, "override board has 9 pixels")
 	check(game2.bench_cap == 1, "override bench capacity 1")
+	check(game2.queues.size() == 3, "override has three parallel queues")
 	# pig 0: 8 border hits, 1 leftover -> parks on the only bench slot
-	check(game2._try_send_queue(), "first send accepted")
+	check(game2._try_send_queue(0), "first send from queue 0 accepted")
 	await _wait_idle(game2)
 	check(game2.cells_alive == 1, "only centre pixel remains")
 	check(game2.bench.size() == 1 and int(game2.bench[0]["ammo"]) == 1, "leftover pig parked on bench")
-	# pig 1 would need a bench slot too (2 ammo, 1 pixel): illegal while bench is full
-	var q_before: int = game2.queue.size()
-	check(not game2._try_send_queue(), "bench-full partial send rejected")
-	check(game2.queue.size() == q_before and game2.cells_alive == 1, "rejected send left state unchanged")
-	# no legal move: bench pig colour 0 cannot hit; front pig cannot be sent
+	# queue 1 pig would need a bench slot too (2 ammo, 1 pixel): illegal while bench is full
+	var q_before: int = _total_pigs(game2.queues)
+	check(not game2._try_send_queue(1), "bench-full partial send rejected")
+	check(_total_pigs(game2.queues) == q_before and game2.cells_alive == 1, "rejected send left state unchanged")
+	# queue 2 pig has colour 0 which cannot hit the remaining blue pixel
+	check(not game2._try_send_queue(2), "non-matching parallel queue rejected")
+	# no legal move: bench pig colour 0 cannot hit; queue fronts cannot be sent
 	game2.call("_check_stuck")
 	check(game2.stuck, "stuck detected")
 	check(_has_overlay(game2, "stuck_overlay.gd"), "stuck overlay shown")
@@ -132,8 +142,8 @@ func _play_solution(game: Node, actions: Array) -> bool:
 	for action in actions:
 		var a := str(action)
 		var accepted := false
-		if a == "q":
-			accepted = game._try_send_queue()
+		if a.begins_with("q"):
+			accepted = game._try_send_queue(int(a.substr(1)))
 		elif a.begins_with("b"):
 			accepted = game._try_send_bench(int(a.substr(1)))
 		if not accepted:
@@ -141,6 +151,13 @@ func _play_solution(game: Node, actions: Array) -> bool:
 			return false
 		await _wait_idle(game)
 	return true
+
+
+func _total_pigs(queues: Array) -> int:
+	var total := 0
+	for qarr in queues:
+		total += (qarr as Array).size()
+	return total
 
 
 func _wait_idle(game: Node) -> void:

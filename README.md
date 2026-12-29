@@ -22,7 +22,7 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
   - **Bolt Sort** — screw sort with locked colour boxes until a box completes (can get stuck).
   - **Pipe Rotate** — rotate grid tiles to connect water from the source; moves vs par.
   - **Lights Out** — tap to toggle crosses of lights, turn everything off; exact par.
-  - **Pixel Pop** — Pixel Flow-style: send shooters from queue/bench to peel a pixel picture layer by layer; bench capacity, hard pixels, moves vs achievable par.
+  - **Pixel Pop** — Pixel Flow-style: simple pixel-art picture boards, 3 parallel shooter queues + bench, peel layers, hard pixels, moves vs achievable par.
   - **Sand Sort** — Sand Loop-style: send buckets onto a 5-slot conveyor to collect layered sand artwork; locked buckets unlock by adjacency; conveyor can clog (stuck).
 - Daily mapping: `data/schedule.json` rotates the five games by date; registry in `core/game_registry.gd`.
 
@@ -96,7 +96,7 @@ core/                 daily_seed, daily_schedule, game_registry, game_session,
 games/bolt_sort/      generator, solver, validator, views, controller
 games/pipe_rotate/    generator, validator, tile view, controller
 games/lights_out/     generator, GF(2) solver, validator, tile view, controller
-games/pixel_pop/      rules (exposure/lap), generator, validator, views, controller
+games/pixel_pop/      rules (exposure/lap), picture library, generator, validator, views, controller
 games/sand_sort/      rules (conveyor resolve), DFS solver, generator, validator, views, controller
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look),
