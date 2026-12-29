@@ -1,0 +1,12 @@
+{
+  "max_difficulty": 6,
+  "daily_difficulty": 4,
+  "difficulties": [
+    { "level": 1, "colors": 2, "capacity": 4, "empty_bottles": 1, "bottles": 3 },
+    { "level": 2, "colors": 3, "capacity": 4, "empty_bottles": 1, "bottles": 4 },
+    { "level": 3, "colors": 4, "capacity": 4, "empty_bottles": 2, "bottles": 6 },
+    { "level": 4, "colors": 5, "capacity": 4, "empty_bottles": 2, "bottles": 7 },
+    { "level": 5, "colors": 5, "capacity": 5, "empty_bottles": 2, "bottles": 7 },
+    { "level": 6, "colors": 6, "capacity": 5, "empty_bottles": 2, "bottles": 8 }
+  ]
+}
