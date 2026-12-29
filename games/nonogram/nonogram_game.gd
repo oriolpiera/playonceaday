@@ -73,6 +73,7 @@ var cell_size := 100.0
 var _dragging := false
 var _drag_paint_state := 0
 var _last_drag_idx := -1
+var _active_touch_index := -1
 
 
 func _ready() -> void:
@@ -406,14 +407,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
+			if _active_touch_index != -1:
+				return
 			var idx3 := _cell_at(st.position)
 			if idx3 >= 0:
+				_active_touch_index = st.index
 				_begin_paint(idx3)
-		else:
+		elif st.index == _active_touch_index:
+			_active_touch_index = -1
 			_end_paint()
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
-		if _dragging:
+		if _dragging and sd.index == _active_touch_index:
 			var idx4 := _cell_at(sd.position)
 			if idx4 >= 0 and idx4 != _last_drag_idx:
 				_drag_to(idx4)

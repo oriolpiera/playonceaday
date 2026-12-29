@@ -168,6 +168,32 @@ func _ready() -> void:
 	check(touch_drag_ok, "touch drag paints all crossed cells")
 	_clear_cells(game3, touch_row, 1, 5)
 
+	# --- second finger ignored while touch drag is active ---------------------
+	var multi_row: int = 3
+	var multi_from: int = multi_row * int(game3.size) + 1
+	var multi_other: int = multi_row * int(game3.size) + 7
+	var multi_to: int = multi_row * int(game3.size) + 4
+	_simulate_touch_press(game3, multi_from, 0)
+	check(game3._active_touch_index == 0 and game3._dragging, "first finger owns touch drag")
+	check(int(game3.cell_states[multi_from]) == 1, "first finger painted start cell")
+	_simulate_touch_press(game3, multi_other, 1)
+	check(int(game3.cell_states[multi_other]) == 0, "second finger press ignored")
+	check(game3._active_touch_index == 0 and game3._dragging, "second finger does not steal drag")
+	_simulate_touch_drag(game3, multi_other + 1, 1)
+	check(int(game3.cell_states[multi_other + 1]) == 0, "second finger drag ignored")
+	_simulate_touch_release(game3, multi_other, 1)
+	check(game3._dragging and game3._active_touch_index == 0, "second finger release keeps drag alive")
+	_simulate_touch_drag(game3, multi_to, 0)
+	var multi_ok := true
+	for x in range(1, 5):
+		if int(game3.cell_states[multi_row * int(game3.size) + x]) != 1:
+			multi_ok = false
+	check(multi_ok, "owning finger still paints crossed cells")
+	check(int(game3.cell_states[multi_other]) == 0 and int(game3.cell_states[multi_other + 1]) == 0, "ignored finger cells untouched")
+	_simulate_touch_release(game3, multi_to, 0)
+	check(not game3._dragging and game3._active_touch_index == -1, "owning finger release ends drag")
+	_clear_cells(game3, multi_row, 1, 4)
+
 	game3.queue_free()
 	await get_tree().process_frame
 	SaveManager.set_difficulty_override(0)
