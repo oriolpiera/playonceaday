@@ -1,4 +1,4 @@
-# Play Once a Day — 7 daily puzzle games
+# Play Once a Day — 8 daily puzzle games
 
 Godot 4.8 + GDScript daily puzzle platform prototype. Seven games behind a shared shell
 (home hub, schedule, per-game save/streak, practice, overlays, juice, placeholder SFX).
@@ -18,8 +18,9 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
 | Sand Sort | 4 | 4 | 12 buckets (4x3), 48 blocks, 7 columns |
 | Cube Arrows | 4 | 3 | 6 faces 4x4, 72% filled (~54–75 arrows) |
 | Long Arrows | 4 | 3 | 6 faces 4x4, long bent + cross-face arrow paths (~22–28 arrows) |
+| Nonogram | 4 | 3 | 8x8 picture logic / practice 7x7 |
 
-- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`, `docs/design/cube-arrows.md`, `docs/design/long-arrows.md`
+- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`, `docs/design/cube-arrows.md`, `docs/design/long-arrows.md`, `docs/design/nonogram.md`
 - Games:
   - **Bolt Sort** — screw sort with locked colour boxes until a box completes (can get stuck).
   - **Pipe Rotate** — rotate grid tiles to connect water from the source; moves vs par.
@@ -28,7 +29,8 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
   - **Sand Sort** — Sand Loop-style: send buckets onto a 5-slot conveyor to collect layered sand artwork; locked buckets unlock by adjacency; conveyor can clog (stuck).
   - **Cube Arrows** — rotate a 3D cube and tap arrows that can slide out along their face without hitting another arrow.
   - **Long Arrows** — white cube covered in long, bendable black arrow paths (some wrap across cube edges); rotate, free arrows whose head-to-edge ray is clear, and watch them snake out along their path.
-- Daily mapping: `data/schedule.json` rotates the seven games by date; registry in `core/game_registry.gd`.
+  - **Nonogram** — picture-logic grid with row/column clue chips; tap cycles empty/fill/X, drag paints, solved picture reveals in colour.
+- Daily mapping: `data/schedule.json` rotates the eight games by date; registry in `core/game_registry.gd`.
 
 ## Run
 
@@ -49,6 +51,7 @@ godot --headless --path . -s tests/test_pixel_generator.gd   # pixel: exposure/l
 godot --headless --path . -s tests/test_sand_generator.gd    # sand: rules, DFS solver, generator+validator, 150 seeds
 godot --headless --path . -s tests/test_cube_generator.gd    # cube: rules, generator+validator, 180 seeds
 godot --headless --path . -s tests/test_long_arrows_generator.gd  # long arrows: rules, constructive generator+validator, 180 seeds
+godot --headless --path . -s tests/test_nonogram_generator.gd  # nonogram: pictures, solver, generator+validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd          # registry, schedule, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
@@ -59,6 +62,7 @@ godot --headless --path . tests/smoke_pixel_game.tscn        # pixel: daily solu
 godot --headless --path . tests/smoke_sand_game.tscn         # sand: daily solution, locked tap, unlock, stuck, practice
 godot --headless --path . tests/smoke_cube_game.tscn         # cube: daily solution, rotation, blocked tap, stuck cycle, practice
 godot --headless --path . tests/smoke_long_arrows_game.tscn  # long arrows: daily solution, bent arrow tap, rotation, stuck, practice
+godot --headless --path . tests/smoke_nonogram_game.tscn     # nonogram: daily solution, X cycle, wrong line, menu restart, practice
 godot --headless --path . tests/smoke_menu.tscn              # hamburger difficulty menu: drawer, save, resolve, restart plumbing
 ```
 
@@ -108,6 +112,7 @@ games/pixel_pop/      rules (exposure/lap), picture library, generator, validato
 games/sand_sort/      rules (conveyor resolve), DFS solver, generator, validator, views, controller
 games/cube_arrows/    rules (removal), generator, validator, orthographic cube view, fly view, controller
 games/long_arrows/    surface geometry, rules (long path rays), constructive generator, validator, white cube view, snake fly view, controller
+games/nonogram/       picture library, clues, solver, generator, validator, cell/clue/board views, controller
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look),
                       ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button

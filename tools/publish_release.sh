@@ -111,7 +111,7 @@ run_tests() {
 	trap 'rm -f "$log"' RETURN
 	info "running local test gate (use --no-tests to skip)..."
 	local t
-	for t in test_level_generator test_pipe_generator test_lights_generator test_pixel_generator test_sand_generator test_cube_generator test_long_arrows_generator test_schedule; do
+	for t in test_level_generator test_pipe_generator test_lights_generator test_pixel_generator test_sand_generator test_cube_generator test_long_arrows_generator test_nonogram_generator test_schedule; do
 		if ! "$GODOT_BIN" --headless --path "$ROOT" -s "tests/$t.gd" >"$log" 2>&1; then
 			tail -n 25 "$log" >&2 || true
 			die "test failed: tests/$t.gd"
@@ -119,7 +119,7 @@ run_tests() {
 		info "  ok  tests/$t.gd"
 	done
 	local s
-	for s in smoke_game smoke_pipe_game smoke_lights_game smoke_pixel_game smoke_sand_game smoke_cube_game smoke_long_arrows_game smoke_menu; do
+	for s in smoke_game smoke_pipe_game smoke_lights_game smoke_pixel_game smoke_sand_game smoke_cube_game smoke_long_arrows_game smoke_nonogram_game smoke_menu; do
 		if ! "$GODOT_BIN" --headless --path "$ROOT" "tests/$s.tscn" >"$log" 2>&1; then
 			tail -n 25 "$log" >&2 || true
 			die "smoke test failed: tests/$s.tscn"
