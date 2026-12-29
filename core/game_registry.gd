@@ -64,6 +64,11 @@ const GAMES := {
 		"scene": "res://games/goods_sort/goods_sort_game.tscn",
 		"practice_difficulty": 3,
 	},
+	"sushi_skewers": {
+		"title": "SUSHI SKEWERS",
+		"scene": "res://games/sushi_skewers/sushi_skewers_game.tscn",
+		"practice_difficulty": 3,
+	},
 }
 
 static var _configs: Dictionary = {}

@@ -1,4 +1,4 @@
 {
-  "rotation": ["bolt_sort", "pipe_rotate", "lights_out", "pixel_pop", "sand_sort", "cube_arrows", "long_arrows", "nonogram", "parking_jam", "water_sort", "block_jam", "goods_sort"],
+  "rotation": ["bolt_sort", "pipe_rotate", "lights_out", "pixel_pop", "sand_sort", "cube_arrows", "long_arrows", "nonogram", "parking_jam", "water_sort", "block_jam", "goods_sort", "sushi_skewers"],
   "overrides": {}
 }
