@@ -44,6 +44,11 @@ const GAMES := {
 		"scene": "res://games/nonogram/nonogram_game.tscn",
 		"practice_difficulty": 3,
 	},
+	"parking_jam": {
+		"title": "PARKING JAM",
+		"scene": "res://games/parking_jam/parking_jam_game.tscn",
+		"practice_difficulty": 3,
+	},
 }
 
 static var _configs: Dictionary = {}
