@@ -1,7 +1,7 @@
 # Farm Tycoon
 
-Status: logic layer implemented (rules, policy, generator, validator, headless tests);
-views, controller and hub integration pending. Game id `farm`.
+Status: implemented (daily + practice, deterministic tick sim, headless tests). Game id
+`farm`.
 Inspired by the farm/idle resource mini-game ads: chickens lay eggs, the player taps eggs
 into a tray, sells them for coins, buys more chickens, feed, automation and coop upgrades
 (bigger coop, extra selling table), and watches the farm run itself. The adaptation to
@@ -292,8 +292,7 @@ and then upgrades, every difficulty ≥ 2 solution exercises `upgrade_coop`.
   capacities, farmer auto-collect and restock, seller auto-sell, stuck overlay after
   starving the farm, practice run/best, hamburger difficulty menu restart plumbing.
 - Locked seed: `farm` 2026-12-28 -> `1903674646` (checked in
-  `tests/test_farm_generator.gd`; add the parity line to `tests/test_schedule.gd` at
-  registry integration).
+  `tests/test_farm_generator.gd` and `tests/test_schedule.gd`).
 
 ## 6. Out of scope
 

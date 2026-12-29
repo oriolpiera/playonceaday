@@ -11,8 +11,8 @@ var _checks := 0
 
 func _initialize() -> void:
 	print("== registry ==")
-	check(Registry.ids() == ["block_jam", "bolt_sort", "cube_arrows", "goods_sort", "lights_out", "long_arrows", "nonogram", "parking_jam", "pipe_rotate", "pixel_pop", "sand_sort", "sushi_skewers", "water_sort"], "registry ids")
-	check(Registry.has_game("bolt_sort") and Registry.has_game("pipe_rotate") and Registry.has_game("lights_out") and Registry.has_game("pixel_pop") and Registry.has_game("sand_sort") and Registry.has_game("cube_arrows") and Registry.has_game("long_arrows") and Registry.has_game("nonogram") and Registry.has_game("parking_jam") and Registry.has_game("water_sort") and Registry.has_game("block_jam") and Registry.has_game("goods_sort") and Registry.has_game("sushi_skewers"), "has_game true")
+	check(Registry.ids() == ["block_jam", "bolt_sort", "cube_arrows", "farm", "goods_sort", "lights_out", "long_arrows", "nonogram", "parking_jam", "pipe_rotate", "pixel_pop", "sand_sort", "sushi_skewers", "water_sort"], "registry ids")
+	check(Registry.has_game("bolt_sort") and Registry.has_game("pipe_rotate") and Registry.has_game("lights_out") and Registry.has_game("pixel_pop") and Registry.has_game("sand_sort") and Registry.has_game("cube_arrows") and Registry.has_game("long_arrows") and Registry.has_game("nonogram") and Registry.has_game("parking_jam") and Registry.has_game("water_sort") and Registry.has_game("block_jam") and Registry.has_game("goods_sort") and Registry.has_game("sushi_skewers") and Registry.has_game("farm"), "has_game true")
 	check(not Registry.has_game("nope"), "has_game false for unknown")
 	for gid in Registry.ids():
 		check(ResourceLoader.exists(Registry.scene_path(gid)), "scene exists for %s" % gid)
@@ -44,7 +44,7 @@ func _initialize() -> void:
 		prev = gid
 		if i == 0:
 			print("  first scheduled date %s -> %s" % [dt, gid])
-	check(seen.size() == 13, "all thirteen games appear in the rotation")
+	check(seen.size() == 14, "all fourteen games appear in the rotation")
 
 	print("== seeds ==")
 	for dt in ["2026-12-28", "2026-12-29", "2027-01-01"]:
@@ -66,6 +66,7 @@ func _initialize() -> void:
 	check(Daily.for_date("block_jam", "2026-12-28") == 978541906, "block jam locked seed unchanged")
 	check(Daily.for_date("goods_sort", "2026-12-28") == 1723968019, "goods sort locked seed unchanged")
 	check(Daily.for_date("sushi_skewers", "2026-12-28") == 87333951, "sushi skewers locked seed unchanged")
+	check(Daily.for_date("farm", "2026-12-28") == 1903674646, "farm locked seed unchanged")
 
 	print("\n%d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

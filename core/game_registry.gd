@@ -34,6 +34,11 @@ const GAMES := {
 		"scene": "res://games/cube_arrows/cube_arrows_game.tscn",
 		"practice_difficulty": 3,
 	},
+	"farm": {
+		"title": "FARM TYCOON",
+		"scene": "res://games/farm/farm_game.tscn",
+		"practice_difficulty": 3,
+	},
 	"long_arrows": {
 		"title": "LONG ARROWS",
 		"scene": "res://games/long_arrows/long_arrows_game.tscn",

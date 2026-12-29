@@ -6,6 +6,7 @@ const Gen := preload("res://games/farm/farm_generator.gd")
 const Rules := preload("res://games/farm/farm_rules.gd")
 const Policy := preload("res://games/farm/farm_policy.gd")
 const Validator := preload("res://games/farm/farm_validator.gd")
+const Registry := preload("res://core/game_registry.gd")
 const Daily := preload("res://core/daily_seed.gd")
 
 const SEEDS_PER_DIFFICULTY := 60
@@ -121,6 +122,13 @@ func test_config() -> void:
 	check(int(Gen.difficulty_params(1)["goal_coins"]) == 100, "row 1 goal 100")
 	check(int(Gen.difficulty_params(6)["goal_coins"]) == 6000, "row 6 goal 6000")
 	check(Gen.difficulty_params(0)["level"] == 1 and Gen.difficulty_params(99)["level"] == 6, "difficulty clamps")
+	check(Registry.title("farm") == "FARM TYCOON", "registry title")
+	check(Registry.has_game("farm"), "registry has farm")
+	check(ResourceLoader.exists(Registry.scene_path("farm")), "farm scene exists")
+	check(Registry.resolve_difficulty("farm", "daily", 0) == 4, "registry daily default")
+	check(Registry.practice_difficulty("farm") == 3, "practice default one notch lower")
+	check(Registry.resolve_difficulty("farm", "practice", 0) == 3, "registry practice default")
+	check(Registry.max_difficulty("farm") == 6, "registry max difficulty")
 
 
 func test_chicken_costs() -> void:

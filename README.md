@@ -1,7 +1,8 @@
-# Play Once a Day — 13 daily puzzle games
+# Play Once a Day — 14 daily games
 
-Godot 4.8 + GDScript daily puzzle platform prototype. Thirteen games behind a shared shell
-(home hub, schedule, per-game save/streak, practice, overlays, juice, placeholder SFX).
+Godot 4.8 + GDScript daily game platform prototype. Fourteen games behind a shared shell
+(home hub, schedule, per-game save/streak, practice, overlays, juice, placeholder SFX):
+thirteen daily puzzles plus the Farm Tycoon tick-driven resource mini-game.
 A hamburger menu (top-right, hub and every game) opens a drawer with the difficulty
 selector: Default (each game's own daily/practice levels) or a global Level 1..6 override
 (clamped to each game's max). The choice is persisted in `progress.json` (`settings.difficulty`)
@@ -24,8 +25,9 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
 | Block Jam | 4 | 3 | 8x8, 8 blocks, 5 colours, 4 walls |
 | Goods Sort | 4 | 3 | 6 shelves x 5 slots, 27 goods (9 triples), 5 kinds, 3 shuffle moves |
 | Sushi Skewers | 4 | 3 | 5 skewer rows, 10 orders (~50 pieces), 5 ingredients, 3 active customers, belt capacity 5 |
+| Farm Tycoon | 4 | 3 | goal 1700 coins, 7→11 chickens, 2 coop upgrades, ref ~104 s |
 
-- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`, `docs/design/cube-arrows.md`, `docs/design/long-arrows.md`, `docs/design/nonogram.md`, `docs/design/parking-jam.md`, `docs/design/water-sort.md`, `docs/design/block-jam.md`, `docs/design/goods-sort.md`, `docs/design/sushi-skewers.md`
+- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`, `docs/design/cube-arrows.md`, `docs/design/long-arrows.md`, `docs/design/nonogram.md`, `docs/design/parking-jam.md`, `docs/design/water-sort.md`, `docs/design/block-jam.md`, `docs/design/goods-sort.md`, `docs/design/sushi-skewers.md`, `docs/design/farm.md`
 - Games:
   - **Bolt Sort** — screw sort with locked colour boxes until a box completes (can get stuck).
   - **Pipe Rotate** — rotate grid tiles to connect water from the source; moves vs par.
@@ -40,7 +42,8 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
   - **Block Jam** — slide coloured blocks to matching border gates through walls and blockers; can get stuck.
   - **Goods Sort** — move exposed goods between limited shelves; three identical goods clear with a pop (can get stuck).
   - **Sushi Skewers** — tap the top piece of 5 skewer rows to place sushi on a circular conveyor table with limited belt slots; active customers take matching pieces in recipe order and a full belt jams the kitchen.
-- Daily mapping: `data/schedule.json` rotates the thirteen games by date; registry in `core/game_registry.gd`.
+  - **Farm Tycoon** — 100 ms tick-driven farm resource mini-game: tap eggs into the tray and sell them, buy feed and chickens, hire the farmer (auto-collect + restock) and the seller (auto-sell), and upgrade the coop for more chickens, ground slots and tray room; deadlocks (stuck) if the farm runs out of feed and coins.
+- Daily mapping: `data/schedule.json` rotates the fourteen games by date; registry in `core/game_registry.gd`.
 
 ## Run
 
@@ -67,6 +70,7 @@ godot --headless --path . -s tests/test_water_sort_generator.gd   # water sort: 
 godot --headless --path . -s tests/test_block_jam_generator.gd  # block jam: rules, solver, generator+validator, 360 seeds
 godot --headless --path . -s tests/test_goods_sort_generator.gd # goods sort: rules, solver, generator+validator, 360 seeds
 godot --headless --path . -s tests/test_sushi_skewers_generator.gd  # sushi skewers: rules, closure, generator+validator, 360 seeds
+godot --headless --path . -s tests/test_farm_generator.gd    # farm: rules, policy, generator+validator, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd          # registry, schedule, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
@@ -83,6 +87,7 @@ godot --headless --path . tests/smoke_water_sort_game.tscn   # water sort: daily
 godot --headless --path . tests/smoke_block_jam_game.tscn    # block jam: daily solution, blocked moves, stuck, practice, menu
 godot --headless --path . tests/smoke_goods_sort_game.tscn     # goods sort: daily solution, triple clear, illegal/stuck, practice, menu restart
 godot --headless --path . tests/smoke_sushi_skewers_game.tscn  # sushi skewers: daily solution, tap serve, belt buffer, stuck, practice, menu
+godot --headless --path . tests/smoke_farm_game.tscn           # farm: daily solution replay, taps/buttons, coop upgrade, farmer/seller automation, stuck, practice, menu
 godot --headless --path . tests/smoke_menu.tscn              # hamburger difficulty menu: drawer, save, resolve, restart plumbing
 ```
 
@@ -138,6 +143,7 @@ games/water_sort/     rules (pour/top run), reverse-pour generator, solver, vali
 games/block_jam/      rules (slide/exit), iterative solver, generator, validator, board/gate/block views, controller
 games/goods_sort/     rules (triples), DFS solver, reverse-deal generator, validator, shelf/item views, controller
 games/sushi_skewers/  rules (belt closure), pick-sequence generator, validator, ingredient/skewer/order/belt views, controller
+games/farm/           rules (tick sim), greedy reference policy, generator, validator, scene/chicken/egg/worker views, controller
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look),
                       ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button
