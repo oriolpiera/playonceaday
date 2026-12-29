@@ -439,9 +439,39 @@ func _begin_paint(idx: int) -> void:
 func _drag_to(idx: int) -> void:
 	if finished or idx < 0 or idx >= cell_states.size():
 		return
-	_last_drag_idx = idx
-	if int(cell_states[idx]) != _drag_paint_state:
+	if _last_drag_idx >= 0 and _last_drag_idx != idx:
+		_paint_line(_last_drag_idx, idx, _drag_paint_state)
+	elif int(cell_states[idx]) != _drag_paint_state:
 		_set_cell_state(idx, _drag_paint_state, true)
+	_last_drag_idx = idx
+
+
+## Paints every cell crossed by a fast drag between two grid cells.
+func _paint_line(from_idx: int, to_idx: int, paint_state: int) -> void:
+	var x0 := from_idx % size
+	var y0 := from_idx / size
+	var x1 := to_idx % size
+	var y1 := to_idx / size
+	var dx := absi(x1 - x0)
+	var dy := absi(y1 - y0)
+	var sx := 1 if x0 < x1 else -1
+	var sy := 1 if y0 < y1 else -1
+	var err := dx - dy
+	var x := x0
+	var y := y0
+	while true:
+		var idx := y * size + x
+		if int(cell_states[idx]) != paint_state:
+			_set_cell_state(idx, paint_state, true)
+		if finished or (x == x1 and y == y1):
+			break
+		var e2 := err * 2
+		if e2 > -dy:
+			err -= dy
+			x += sx
+		if e2 < dx:
+			err += dx
+			y += sy
 
 
 func _end_paint() -> void:

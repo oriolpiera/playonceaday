@@ -139,6 +139,35 @@ func _ready() -> void:
 	check(game3.difficulty == 5, "restarted game uses new difficulty 5")
 	check(game3.size == 10, "level 5 board is 10x10 (got %d)" % game3.size)
 	check(game3.cell_views.size() == 100, "100 cells rendered for level 5")
+
+	# --- fast mouse drag paints crossed cells --------------------------------
+	var mouse_row: int = 0
+	var mouse_from: int = mouse_row * int(game3.size) + 0
+	var mouse_to: int = mouse_row * int(game3.size) + 4
+	_simulate_mouse_press(game3, mouse_from)
+	_simulate_mouse_drag(game3, mouse_to)
+	_simulate_mouse_release(game3, mouse_to)
+	var mouse_drag_ok := true
+	for x in range(0, 5):
+		if int(game3.cell_states[mouse_row * int(game3.size) + x]) != 1:
+			mouse_drag_ok = false
+	check(mouse_drag_ok, "mouse drag paints all crossed cells")
+	_clear_cells(game3, mouse_row, 0, 4)
+
+	# --- fast touch drag paints crossed cells --------------------------------
+	var touch_row: int = 2
+	var touch_from: int = touch_row * int(game3.size) + 1
+	var touch_to: int = touch_row * int(game3.size) + 5
+	_simulate_touch_press(game3, touch_from, 0)
+	_simulate_touch_drag(game3, touch_to, 0)
+	_simulate_touch_release(game3, touch_to, 0)
+	var touch_drag_ok := true
+	for x in range(1, 6):
+		if int(game3.cell_states[touch_row * int(game3.size) + x]) != 1:
+			touch_drag_ok = false
+	check(touch_drag_ok, "touch drag paints all crossed cells")
+	_clear_cells(game3, touch_row, 1, 5)
+
 	game3.queue_free()
 	await get_tree().process_frame
 	SaveManager.set_difficulty_override(0)
@@ -173,6 +202,61 @@ func _ready() -> void:
 
 func _on_reload_hook() -> void:
 	_reload_count += 1
+
+
+func _simulate_mouse_press(game: Node, idx: int) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = game.cell_center(idx)
+	game._unhandled_input(ev)
+
+
+func _simulate_mouse_drag(game: Node, idx: int) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = game.cell_center(idx)
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+	game._unhandled_input(ev)
+
+
+func _simulate_mouse_release(game: Node, idx: int) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = false
+	ev.position = game.cell_center(idx)
+	game._unhandled_input(ev)
+
+
+func _simulate_touch_press(game: Node, idx: int, finger: int) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = finger
+	ev.pressed = true
+	ev.position = game.cell_center(idx)
+	game._unhandled_input(ev)
+
+
+func _simulate_touch_drag(game: Node, idx: int, finger: int) -> void:
+	var ev := InputEventScreenDrag.new()
+	ev.index = finger
+	ev.position = game.cell_center(idx)
+	game._unhandled_input(ev)
+
+
+func _simulate_touch_release(game: Node, idx: int, finger: int) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = finger
+	ev.pressed = false
+	ev.position = game.cell_center(idx)
+	game._unhandled_input(ev)
+
+
+func _clear_cells(game: Node, y: int, x_start: int, x_end: int) -> void:
+	for x in range(x_start, x_end + 1):
+		var idx: int = y * int(game.size) + x
+		var guard := 0
+		while int(game.cell_states[idx]) != 0 and guard < 4:
+			game._cycle_cell(idx)
+			guard += 1
 
 
 func _first_solution_index(game: Node, value: int) -> int:
