@@ -111,9 +111,12 @@ static func replay(level: Dictionary) -> Dictionary:
 	for step in solution.size():
 		var action := str(solution[step])
 		var pig: Dictionary = {}
-		if action.begins_with("q") and action.length() >= 2:
-			var qi := int(action.substr(1))
-			if qi < 0 or qi >= queues.size():
+		if action.begins_with("q"):
+			var qi := _parse_index(action.substr(1))
+			if qi < 0:
+				errors.append("step %d: malformed action %s" % [step, action])
+				break
+			if qi >= queues.size():
 				errors.append("step %d: invalid queue index %d" % [step, qi])
 				break
 			var qarr: Array = queues[qi]
@@ -122,8 +125,11 @@ static func replay(level: Dictionary) -> Dictionary:
 				break
 			pig = qarr.pop_front()
 		elif action.begins_with("b"):
-			var idx := int(action.substr(1))
-			if idx < 0 or idx >= bench.size():
+			var idx := _parse_index(action.substr(1))
+			if idx < 0:
+				errors.append("step %d: malformed action %s" % [step, action])
+				break
+			if idx >= bench.size():
 				errors.append("step %d: invalid bench index %d" % [step, idx])
 				break
 			pig = bench[idx]
@@ -159,6 +165,16 @@ static func replay(level: Dictionary) -> Dictionary:
 		"queues": queues,
 		"bench": bench,
 	}
+
+
+static func _parse_index(text: String) -> int:
+	if text.is_empty():
+		return -1
+	for i in text.length():
+		var code := text.unicode_at(i)
+		if code < 48 or code > 57:
+			return -1
+	return int(text)
 
 
 static func _alive_count(colors: PackedInt32Array) -> int:

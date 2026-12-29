@@ -142,6 +142,12 @@ func test_parallel_queue_replay() -> void:
 	bad_idx["solution"] = ["q9", "q0"]
 	var res3 := Rules.replay(bad_idx)
 	check(not res3["ok"], "invalid queue index is rejected")
+	for bad_action in ["q0x", "q", "b", "b0x", "b-1", "q-1", "x"]:
+		var malformed := level.duplicate(true)
+		malformed["solution"] = [bad_action, "q1"]
+		malformed["par"] = 2
+		var res4 := Rules.replay(malformed)
+		check(not res4["ok"], "malformed action rejected: %s" % bad_action)
 
 
 func test_determinism() -> void:
@@ -223,6 +229,10 @@ func test_rejects_bad_levels() -> void:
 	var bad_action: Dictionary = JSON.parse_string(JSON.stringify(base))
 	(bad_action["solution"] as Array)[0] = "x"
 	check(not Validator.validate(bad_action)["ok"], "unknown action rejected")
+
+	var bad_q_action: Dictionary = JSON.parse_string(JSON.stringify(base))
+	(bad_q_action["solution"] as Array)[0] = "q0x"
+	check(not Validator.validate(bad_q_action)["ok"], "mistyped queue action rejected")
 
 	var wrong_game: Dictionary = JSON.parse_string(JSON.stringify(base))
 	wrong_game["game"] = "bolt_sort"
