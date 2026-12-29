@@ -26,12 +26,14 @@ const TRACK_RADIUS := 90.0
 const BENCH_CENTER_Y := 1478.0
 const BENCH_SLOT_SIZE := Vector2(132.0, 140.0)
 const BENCH_GAP := 14.0
-const QUEUE_FRONT_POS := Vector2(240.0, 1730.0)
-const QUEUE_FRONT_RADIUS := 56.0
-const QUEUE_UPCOMING_START := Vector2(386.0, 1730.0)
-const QUEUE_UPCOMING_STEP := 66.0
-const QUEUE_UPCOMING_RADIUS := 24.0
-const QUEUE_PREVIEW_MAX := 9
+const TRAY_RECT := Rect2(56.0, 1656.0, 968.0, 148.0)
+const QUEUE_ROW_Y := 1730.0
+const QUEUE_FRONT_RADIUS := 50.0
+const QUEUE_FRONT_OFFSET_X := 58.0
+const QUEUE_UPCOMING_OFFSET_X := 132.0
+const QUEUE_UPCOMING_STEP := 42.0
+const QUEUE_UPCOMING_RADIUS := 21.0
+const QUEUE_PREVIEW_MAX := 4
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -46,7 +48,7 @@ var par := 0
 # logic state
 var cells_colors: PackedInt32Array = PackedInt32Array()
 var cells_hp: PackedInt32Array = PackedInt32Array()
-var queue: Array = []     # [{color, ammo}]
+var queues: Array = []      # parallel queues: [[{color, ammo}], ...]
 var bench: Array = []     # [{color, ammo}]
 var cells_alive := 0
 var taps := 0
@@ -72,6 +74,8 @@ var block_centers: Array[Vector2] = []
 var grid_origin := Vector2.ZERO
 var cell_size := 140.0
 var bench_start_x := 0.0
+var queue_count := 0
+var queue_lane_width := 0.0
 
 
 func _ready() -> void:
@@ -114,6 +118,7 @@ func _prepare_level() -> void:
 	color_count = int(level["colors"])
 	bench_cap = int(level["bench_capacity"])
 	par = int(level["par"])
+	queue_count = (level["queues"] as Array).size()
 
 
 func _build_scene() -> void:
@@ -122,6 +127,7 @@ func _build_scene() -> void:
 	var slot_h := BENCH_SLOT_SIZE.y
 	var total_w := slot_w * float(bench_cap) + BENCH_GAP * float(bench_cap - 1)
 	bench_start_x = (BOARD.x - total_w) * 0.5
+	queue_lane_width = TRAY_RECT.size.x / float(maxi(queue_count, 1))
 	var bench_rects: Array[Rect2] = []
 	for i in bench_cap:
 		bench_rects.append(Rect2(bench_start_x + float(i) * (slot_w + BENCH_GAP), BENCH_CENTER_Y - slot_h * 0.5, slot_w, slot_h))
@@ -129,7 +135,7 @@ func _build_scene() -> void:
 	var backdrop = Backdrop.new()
 	backdrop.frame_rect = Rect2(28.0, 248.0, 1024.0, 1132.0)
 	backdrop.bench_rects = bench_rects
-	backdrop.tray_rect = Rect2(56.0, 1656.0, 968.0, 148.0)
+	backdrop.tray_rect = TRAY_RECT
 	backdrop.track_rect = TRACK_RECT
 	backdrop.track_radius = TRACK_RADIUS
 	backdrop.progress_pill_rect = Rect2(340.0, 190.0, 400.0, 46.0)
@@ -159,7 +165,7 @@ func _build_scene() -> void:
 	ui_layer.add_child(progress_label)
 	toast_label = Style.make_toast("")
 	ui_layer.add_child(toast_label)
-	ui_layer.add_child(Style.make_hint("Tap the front shooter or a waiting one"))
+	ui_layer.add_child(Style.make_hint("Tap any front shooter or a waiting one"))
 
 
 func _build_board() -> void:
@@ -188,9 +194,12 @@ func _build_board() -> void:
 		block_views.append(view)
 		block_centers.append(center)
 	cells_alive = m
-	queue.clear()
-	for p in level["pigs"]:
-		queue.append({"color": int(p["color"]), "ammo": int(p["ammo"])})
+	queues.clear()
+	for qarr in level["queues"]:
+		var q: Array = []
+		for p in qarr:
+			q.append({"color": int(p["color"]), "ammo": int(p["ammo"])})
+		queues.append(q)
 	bench.clear()
 
 
@@ -216,21 +225,34 @@ func bench_slot_center(i: int) -> Vector2:
 	return Vector2(bench_start_x + float(i) * (BENCH_SLOT_SIZE.x + BENCH_GAP) + BENCH_SLOT_SIZE.x * 0.5, BENCH_CENTER_Y)
 
 
+func queue_front_pos(q_idx: int) -> Vector2:
+	var lane_left := TRAY_RECT.position.x + queue_lane_width * float(q_idx)
+	return Vector2(lane_left + QUEUE_FRONT_OFFSET_X, QUEUE_ROW_Y)
+
+
+func queue_upcoming_pos(q_idx: int, slot: int) -> Vector2:
+	var lane_left := TRAY_RECT.position.x + queue_lane_width * float(q_idx)
+	return Vector2(lane_left + QUEUE_UPCOMING_OFFSET_X + float(slot) * QUEUE_UPCOMING_STEP, QUEUE_ROW_Y)
+
+
 func _sync_shooters(hide_bench_idx: int = -1) -> void:
 	for child in shooters_layer.get_children():
 		shooters_layer.remove_child(child)
 		child.queue_free()
-	if not queue.is_empty():
+	for q_idx in queues.size():
+		var qarr: Array = queues[q_idx]
+		if qarr.is_empty():
+			continue
 		var front: PixelShooterView = ShooterView.new()
-		front.setup(Gen.PALETTE[int(queue[0]["color"])], int(queue[0]["ammo"]), QUEUE_FRONT_RADIUS)
-		front.position = QUEUE_FRONT_POS
+		front.setup(Gen.PALETTE[int(qarr[0]["color"])], int(qarr[0]["ammo"]), QUEUE_FRONT_RADIUS)
+		front.position = queue_front_pos(q_idx)
 		shooters_layer.add_child(front)
-		var upcoming := mini(queue.size() - 1, QUEUE_PREVIEW_MAX)
+		var upcoming := mini(qarr.size() - 1, QUEUE_PREVIEW_MAX)
 		for i in upcoming:
-			var pig: Dictionary = queue[i + 1]
+			var pig: Dictionary = qarr[i + 1]
 			var small: PixelShooterView = ShooterView.new()
 			small.setup(Gen.PALETTE[int(pig["color"])], int(pig["ammo"]), QUEUE_UPCOMING_RADIUS)
-			small.position = QUEUE_UPCOMING_START + Vector2(float(i) * QUEUE_UPCOMING_STEP, 0.0)
+			small.position = queue_upcoming_pos(q_idx, i)
 			shooters_layer.add_child(small)
 	for i in bench.size():
 		if i == hide_bench_idx:
@@ -286,8 +308,12 @@ func _handle_tap(screen_pos: Vector2) -> void:
 		if absf(screen_pos.x - c.x) <= half.x and absf(screen_pos.y - c.y) <= half.y:
 			_try_send_bench(i)
 			return
-	if not queue.is_empty() and screen_pos.distance_to(QUEUE_FRONT_POS) <= QUEUE_FRONT_RADIUS + 10.0:
-		_try_send_queue()
+	for q_idx in queues.size():
+		if (queues[q_idx] as Array).is_empty():
+			continue
+		if screen_pos.distance_to(queue_front_pos(q_idx)) <= QUEUE_FRONT_RADIUS + 12.0:
+			_try_send_queue(q_idx)
+			return
 
 
 func _dry_lap(color: int, ammo: int) -> Dictionary:
@@ -297,10 +323,13 @@ func _dry_lap(color: int, ammo: int) -> Dictionary:
 	return {"res": res, "colors": dry_c, "hp": dry_h}
 
 
-func _try_send_queue() -> bool:
-	if busy or finished or stuck or queue.is_empty():
+func _try_send_queue(q_idx: int = 0) -> bool:
+	if busy or finished or stuck or q_idx < 0 or q_idx >= queues.size():
 		return false
-	var pig: Dictionary = queue[0]
+	var qarr: Array = queues[q_idx]
+	if qarr.is_empty():
+		return false
+	var pig: Dictionary = qarr[0]
 	var dry := _dry_lap(int(pig["color"]), int(pig["ammo"]))
 	var res: Dictionary = dry["res"]
 	if (res["hits"] as Array).is_empty():
@@ -310,9 +339,9 @@ func _try_send_queue() -> bool:
 		_toast("Bench full! Use a waiting shooter first.")
 		_invalid_feedback()
 		return false
-	queue.pop_front()
+	qarr.pop_front()
 	taps += 1
-	_commit_lap(pig, dry, "queue", -1, QUEUE_FRONT_POS)
+	_commit_lap(pig, dry, "queue", -1, queue_front_pos(q_idx))
 	return true
 
 
@@ -509,8 +538,10 @@ func _check_stuck() -> void:
 	for pig in bench:
 		if _has_exposed_color(exposed, int(pig["color"])):
 			return
-	if not queue.is_empty():
-		var front: Dictionary = queue[0]
+	for qarr in queues:
+		if (qarr as Array).is_empty():
+			continue
+		var front: Dictionary = (qarr as Array)[0]
 		if _has_exposed_color(exposed, int(front["color"])):
 			var dry := _dry_lap(int(front["color"]), int(front["ammo"]))
 			var res: Dictionary = dry["res"]

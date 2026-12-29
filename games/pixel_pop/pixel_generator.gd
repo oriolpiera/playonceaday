@@ -3,17 +3,20 @@ extends RefCounted
 ## Pure, deterministic generator for Pixel Pop.
 ## No scene tree access: unit-testable headless.
 ##
-## Construction: build a random pixel board (with optional 2-hit "hard" pixels),
-## then play the board forward using the real lap rules, inventing shooters as needed:
+## Construction: pick a simple pixel-art picture for the difficulty bucket
+## (size + colour count), optionally mark 2-hit "hard" pixels, then play the
+## picture forward using the real lap rules, inventing shooters as needed:
 ##  - if a waiting (bench) shooter can hit something exposed, send it;
 ##  - else create a new queue shooter: either a "finisher" (ammo <= hits available now,
 ##    never needs a bench slot) or an "extra" shooter (ammo > hits available now, so it
 ##    parks on the bench with leftover ammo until more of its colour is exposed).
+## New shooters are appended round-robin to the parallel queues (q0, q1, ...).
 ## This guarantees a full playthrough exists inside the bench capacity; the recorded
 ## action list is stored as `solution` (also proves par is achievable).
 
 const CONFIG_PATH := "res://data/pixel_pop/difficulty.json"
 const Rules := preload("res://games/pixel_pop/pixel_rules.gd")
+const Pictures := preload("res://games/pixel_pop/pixel_pictures.gd")
 const PALETTE := ["#ff4fa3", "#3d9bff", "#22d39a", "#ffc531", "#a56bff"]
 
 static var _config: Dictionary = {}
@@ -52,17 +55,20 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 	var max_extra: int = int(cfg["max_extra"])
 	var extra_prob: float = float(cfg["bench_extra_chance"])
 	var hard_fraction: float = float(params["hard_fraction"])
+	var queue_count: int = maxi(1, int(cfg.get("queue_count", 3)))
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var m := n * n
 
+	var picture := Pictures.pick(seed, n, color_count)
+	var picture_cells := Pictures.cells_for(picture)
 	var init_colors := PackedInt32Array()
 	init_colors.resize(m)
 	var init_hp := PackedInt32Array()
 	init_hp.resize(m)
 	for i in m:
-		init_colors[i] = rng.randi_range(0, color_count - 1)
+		init_colors[i] = int(picture_cells[i])
 		init_hp[i] = 2 if rng.randf() < hard_fraction else 1
 	if hard_fraction > 0.0:
 		# guarantee at least one hard pixel when the difficulty asks for them
@@ -87,7 +93,10 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 	for c in color_count:
 		outstanding.append(0)
 
-	var pigs: Array = []
+	var queues_build: Array = []
+	for q in queue_count:
+		queues_build.append([])
+	var pigs_created := 0
 	var solution: Array[String] = []
 	var bench: Array = []
 
@@ -140,8 +149,10 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 				var extra: int = rng.randi_range(1, extra_cap)
 				var ammo: int = h_now + extra
 				var res2 := Rules.simulate_lap(colors, hp, n, c, ammo)
-				pigs.append({"color": c, "ammo": ammo})
-				solution.append("q")
+				var qi2: int = pigs_created % queue_count
+				(queues_build[qi2] as Array).append({"color": c, "ammo": ammo})
+				pigs_created += 1
+				solution.append("q%d" % qi2)
 				remaining_hp[c] -= (res2["hits"] as Array).size()
 				var left2 := int(res2["ammo_left"])
 				assert(left2 > 0, "extra shooter should park on the bench")
@@ -153,8 +164,10 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 			var upper: int = maxi(1, mini(h_now, max_ammo))
 			var ammo3: int = rng.randi_range(1, upper)
 			var res3 := Rules.simulate_lap(colors, hp, n, c, ammo3)
-			pigs.append({"color": c, "ammo": ammo3})
-			solution.append("q")
+			var qi3: int = pigs_created % queue_count
+			(queues_build[qi3] as Array).append({"color": c, "ammo": ammo3})
+			pigs_created += 1
+			solution.append("q%d" % qi3)
 			remaining_hp[c] -= (res3["hits"] as Array).size()
 			var left3 := int(res3["ammo_left"])
 			if left3 > 0:
@@ -168,9 +181,12 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 	for i in m:
 		init_cells.append(init_colors[i])
 		init_hp_arr.append(init_hp[i])
-	var pigs_out: Array = []
-	for p in pigs:
-		pigs_out.append({"color": int(p["color"]), "ammo": int(p["ammo"])})
+	var queues_out: Array = []
+	for qarr in queues_build:
+		var qout: Array = []
+		for p in qarr:
+			qout.append({"color": int(p["color"]), "ammo": int(p["ammo"])})
+		queues_out.append(qout)
 
 	return {
 		"version": 1,
@@ -179,10 +195,11 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 		"difficulty": int(params["level"]),
 		"size": n,
 		"colors": color_count,
+		"picture": str(picture["name"]),
 		"bench_capacity": bench_cap,
 		"cells": init_cells,
 		"hp": init_hp_arr,
-		"pigs": pigs_out,
+		"queues": queues_out,
 		"par": solution.size(),
 		"solution": solution,
 	}

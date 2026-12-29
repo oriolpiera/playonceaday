@@ -60,7 +60,7 @@ func _draw() -> void:
 	var rect := Rect2(-half, -half, half * 2.0, half * 2.0)
 	var body := color
 	if not exposed:
-		body = color.darkened(0.46).lerp(DIM_TINT, 0.15)
+		body = color.darkened(0.12)
 	body = body.lerp(Color.WHITE, clampf(_flash, 0.0, 1.0) * 0.65)
 
 	# Drop shadow.

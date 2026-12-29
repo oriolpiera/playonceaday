@@ -87,8 +87,9 @@ static func simulate_lap(colors: PackedInt32Array, hp: PackedInt32Array, size: i
 	return {"hits": hits, "ammo_left": left}
 
 
-## Replay a solution record: "q" = send front of queue, "bN" = send bench index N.
-## Returns { ok, errors, cells_colors, cells_hp, queue_index, bench }.
+## Replay a solution record: "qN" = send front of parallel queue N,
+## "bN" = send bench index N.
+## Returns { ok, errors, cells_colors, cells_hp, queues, bench }.
 static func replay(level: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
 	var n := int(level["size"])
@@ -98,23 +99,37 @@ static func replay(level: Dictionary) -> Dictionary:
 		colors.append(int(v))
 	for v in level["hp"]:
 		hp.append(int(v))
-	var pigs: Array = level["pigs"]
+	var queues: Array = []
+	for qarr in level["queues"]:
+		var copy: Array = []
+		for pig in qarr:
+			copy.append(pig)
+		queues.append(copy)
 	var bench_cap := int(level["bench_capacity"])
-	var queue_index := 0
 	var bench: Array = []
 	var solution: Array = level.get("solution", [])
 	for step in solution.size():
 		var action := str(solution[step])
 		var pig: Dictionary = {}
-		if action == "q":
-			if queue_index >= pigs.size():
-				errors.append("step %d: queue exhausted" % step)
+		if action.begins_with("q"):
+			var qi := _parse_index(action.substr(1))
+			if qi < 0:
+				errors.append("step %d: malformed action %s" % [step, action])
 				break
-			pig = pigs[queue_index]
-			queue_index += 1
+			if qi >= queues.size():
+				errors.append("step %d: invalid queue index %d" % [step, qi])
+				break
+			var qarr: Array = queues[qi]
+			if qarr.is_empty():
+				errors.append("step %d: queue %d exhausted" % [step, qi])
+				break
+			pig = qarr.pop_front()
 		elif action.begins_with("b"):
-			var idx := int(action.substr(1))
-			if idx < 0 or idx >= bench.size():
+			var idx := _parse_index(action.substr(1))
+			if idx < 0:
+				errors.append("step %d: malformed action %s" % [step, action])
+				break
+			if idx >= bench.size():
 				errors.append("step %d: invalid bench index %d" % [step, idx])
 				break
 			pig = bench[idx]
@@ -138,16 +153,28 @@ static func replay(level: Dictionary) -> Dictionary:
 			break
 	if not bench.is_empty():
 		errors.append("bench not empty at end")
-	if queue_index != pigs.size():
-		errors.append("not all pigs were sent (%d of %d)" % [queue_index, pigs.size()])
+	for qi in queues.size():
+		var remaining := (queues[qi] as Array).size()
+		if remaining > 0:
+			errors.append("queue %d not empty at end (%d pigs left)" % [qi, remaining])
 	return {
 		"ok": errors.is_empty(),
 		"errors": errors,
 		"cells_colors": colors,
 		"cells_hp": hp,
-		"queue_index": queue_index,
+		"queues": queues,
 		"bench": bench,
 	}
+
+
+static func _parse_index(text: String) -> int:
+	if text.is_empty():
+		return -1
+	for i in text.length():
+		var code := text.unicode_at(i)
+		if code < 48 or code > 57:
+			return -1
+	return int(text)
 
 
 static func _alive_count(colors: PackedInt32Array) -> int:

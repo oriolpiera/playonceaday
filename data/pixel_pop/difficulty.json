@@ -2,6 +2,7 @@
   "max_difficulty": 6,
   "daily_difficulty": 4,
   "bench_capacity": 5,
+  "queue_count": 3,
   "max_ammo": 6,
   "max_extra": 3,
   "bench_extra_chance": 0.55,
