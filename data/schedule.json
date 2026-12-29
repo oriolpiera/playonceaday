@@ -1,4 +1,4 @@
 {
-  "rotation": ["bolt_sort", "pipe_rotate", "lights_out", "pixel_pop", "sand_sort"],
+  "rotation": ["bolt_sort", "pipe_rotate", "lights_out", "pixel_pop", "sand_sort", "cube_arrows", "long_arrows"],
   "overrides": {}
 }
