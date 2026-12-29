@@ -93,23 +93,54 @@ func _ready() -> void:
 	check(game2.cells_alive == 9, "override board has 9 pixels")
 	check(game2.bench_cap == 1, "override bench capacity 1")
 	check(game2.queues.size() == 3, "override has three parallel queues")
+	check(not game2.stuck, "not stuck before first move")
+	# queue 1 pig needs an exposed colour-1 pixel, but only the shielded centre is colour 1
+	check(not game2._try_send_queue(1), "non-matching parallel queue rejected")
+	check(not game2.stuck, "non-matching rejection leaves game unstuck")
+	check(_total_pigs(game2.queues) == 3 and game2.cells_alive == 9, "non-matching rejection left state unchanged")
 	# pig 0: 8 border hits, 1 leftover -> parks on the only bench slot
 	check(game2._try_send_queue(0), "first send from queue 0 accepted")
 	await _wait_idle(game2)
 	check(game2.cells_alive == 1, "only centre pixel remains")
 	check(game2.bench.size() == 1 and int(game2.bench[0]["ammo"]) == 1, "leftover pig parked on bench")
-	# queue 1 pig would need a bench slot too (2 ammo, 1 pixel): illegal while bench is full
-	var q_before: int = _total_pigs(game2.queues)
-	check(not game2._try_send_queue(1), "bench-full partial send rejected")
-	check(_total_pigs(game2.queues) == q_before and game2.cells_alive == 1, "rejected send left state unchanged")
-	# queue 2 pig has colour 0 which cannot hit the remaining blue pixel
-	check(not game2._try_send_queue(2), "non-matching parallel queue rejected")
-	# no legal move: bench pig colour 0 cannot hit; queue fronts cannot be sent
-	game2.call("_check_stuck")
+	# no legal move left: queue 1 would need a second bench slot, queue 2 cannot hit
 	check(game2.stuck, "stuck detected")
 	check(_has_overlay(game2, "stuck_overlay.gd"), "stuck overlay shown")
 	check(game2.progress_label.text == "Pixels left: 1", "progress label correct (%s)" % game2.progress_label.text)
 	game2.queue_free()
+	await get_tree().process_frame
+
+	# --- bench-full reject vs legal finisher in a non-stuck state ------------
+	var bench_full_level := {
+		"version": 1, "game": "pixel_pop", "seed": 1, "difficulty": 1,
+		"size": 3, "colors": 2, "bench_capacity": 1,
+		"cells": [0, 0, 0, 0, 1, 0, 0, 0, 0],
+		"hp": [1, 1, 1, 1, 1, 1, 1, 1, 1],
+		"queues": [
+			[{"color": 0, "ammo": 9}],
+			[{"color": 1, "ammo": 2}],
+			[{"color": 1, "ammo": 1}],
+		],
+		"par": 2,
+		"solution": [],
+	}
+	var game_bf: Node = scene.instantiate()
+	game_bf.level_override = bench_full_level
+	add_child(game_bf)
+	await get_tree().process_frame
+	check(game_bf._try_send_queue(0), "bench-full board: first send accepted")
+	await _wait_idle(game_bf)
+	check(game_bf.cells_alive == 1 and game_bf.bench.size() == 1, "bench-full board: one pixel left, bench full")
+	check(not game_bf.stuck, "bench-full board still has a legal finisher")
+	var q_before: int = _total_pigs(game_bf.queues)
+	check(not game_bf._try_send_queue(1), "bench-full partial send rejected")
+	check(_total_pigs(game_bf.queues) == q_before and game_bf.cells_alive == 1, "rejected bench-full send left state unchanged")
+	check(not game_bf.stuck, "rejected bench-full send leaves game unstuck")
+	check(game_bf._try_send_queue(2), "finisher accepted even with full bench")
+	await _wait_idle(game_bf)
+	check(game_bf.finished and game_bf.cells_alive == 0, "bench-full board cleared by finisher")
+	await get_tree().create_timer(0.6).timeout
+	game_bf.queue_free()
 	await get_tree().process_frame
 
 	# --- practice run --------------------------------------------------------
