@@ -6,8 +6,13 @@ const Rules := preload("res://games/block_jam/block_jam_rules.gd")
 const SIDE_LIST := ["top", "right", "bottom", "left"]
 
 
-static func _is_number(v: Variant) -> bool:
-	return (v is int) or (v is float)
+static func _is_whole_number(v: Variant) -> bool:
+	if v is int:
+		return true
+	if v is float:
+		var fv := float(v)
+		return is_finite(fv) and fv == floorf(fv)
+	return false
 
 
 static func validate(level: Dictionary) -> Dictionary:
@@ -21,8 +26,8 @@ static func validate(level: Dictionary) -> Dictionary:
 	if str(level["game"]) != "block_jam":
 		errors.append("wrong game id: %s" % str(level["game"]))
 	for key in ["width", "height", "colors", "version", "seed", "difficulty"]:
-		if not _is_number(level[key]):
-			errors.append("%s is not a number" % key)
+		if not _is_whole_number(level[key]):
+			errors.append("%s is not a whole number" % key)
 	if not errors.is_empty():
 		return {"ok": false, "errors": errors}
 
@@ -52,7 +57,7 @@ static func validate(level: Dictionary) -> Dictionary:
 
 	var wall_cells := {}
 	for w in level["walls"]:
-		if not (w is Array) or (w as Array).size() != 2 or not _is_number(w[0]) or not _is_number(w[1]):
+		if not (w is Array) or (w as Array).size() != 2 or not _is_whole_number(w[0]) or not _is_whole_number(w[1]):
 			errors.append("wall is not an [x, y] pair")
 			continue
 		var wx := int(w[0])
@@ -79,10 +84,10 @@ static func validate(level: Dictionary) -> Dictionary:
 			continue
 		var side := str(gd["side"])
 		var length := width if (side == "top" or side == "bottom") else height
-		if not _is_number(gd.get("index", "x")) or not _is_number(gd.get("span", "x")):
+		if not _is_whole_number(gd.get("index", "x")) or not _is_whole_number(gd.get("span", "x")):
 			errors.append("gate %d index/span is not numeric" % gi)
 			continue
-		if not _is_number(gd.get("color", "x")):
+		if not _is_whole_number(gd.get("color", "x")):
 			errors.append("gate %d color is not numeric" % gi)
 			continue
 		var index := int(gd["index"])
@@ -99,7 +104,7 @@ static func validate(level: Dictionary) -> Dictionary:
 			var od: Dictionary = other
 			if str(od.get("side", "")) != side:
 				continue
-			if not _is_number(od.get("index", "x")) or not _is_number(od.get("span", "x")):
+			if not _is_whole_number(od.get("index", "x")) or not _is_whole_number(od.get("span", "x")):
 				continue
 			var oi := int(od["index"])
 			var os := int(od["span"])
@@ -117,7 +122,7 @@ static func validate(level: Dictionary) -> Dictionary:
 			continue
 		var b: Dictionary = raw
 		for key in ["x", "y", "w", "h", "color"]:
-			if not b.has(key) or not _is_number(b[key]):
+			if not b.has(key) or not _is_whole_number(b[key]):
 				errors.append("block %d missing/invalid %s" % [bi, key])
 				continue
 		var bx := int(b.get("x", 0))
@@ -147,10 +152,10 @@ static func validate(level: Dictionary) -> Dictionary:
 			errors.append("solution move %d is not a dictionary" % si)
 			return {"ok": false, "errors": errors}
 		var m: Dictionary = mv
-		if not _is_number(m.get("block", "x")) or not _is_number(m.get("dir", "x")):
+		if not _is_whole_number(m.get("block", "x")) or not _is_whole_number(m.get("dir", "x")):
 			errors.append("solution move %d missing block/dir" % si)
 			return {"ok": false, "errors": errors}
-		if not _is_number(m.get("steps", 0)) and not bool(m.get("exit", false)):
+		if not _is_whole_number(m.get("steps", 0)) and not bool(m.get("exit", false)):
 			errors.append("solution move %d missing steps/exit" % si)
 			return {"ok": false, "errors": errors}
 

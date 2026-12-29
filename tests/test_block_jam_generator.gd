@@ -221,6 +221,26 @@ func test_rejects_bad_levels() -> void:
 	var tiny := _tiny_level()
 	check(Validator.validate(tiny)["ok"], "tiny hand-written level valid")
 
+	var whole_float: Dictionary = JSON.parse_string(JSON.stringify(tiny))
+	(whole_float["blocks"][0] as Dictionary)["x"] = 0.0
+	check(Validator.validate(whole_float)["ok"], "integer-valued float accepted from JSON")
+
+	var frac_block: Dictionary = JSON.parse_string(JSON.stringify(tiny))
+	(frac_block["blocks"][0] as Dictionary)["x"] = 0.9
+	check(not Validator.validate(frac_block)["ok"], "fractional block coordinate rejected")
+
+	var frac_gate: Dictionary = JSON.parse_string(JSON.stringify(tiny))
+	(frac_gate["gates"][0] as Dictionary)["index"] = 0.5
+	check(not Validator.validate(frac_gate)["ok"], "fractional gate index rejected")
+
+	var frac_wall: Dictionary = JSON.parse_string(JSON.stringify(tiny))
+	(frac_wall["walls"][0] as Array)[0] = 0.5
+	check(not Validator.validate(frac_wall)["ok"], "fractional wall coordinate rejected")
+
+	var frac_move: Dictionary = JSON.parse_string(JSON.stringify(tiny))
+	((frac_move["solution"] as Array)[0] as Dictionary)["block"] = 0.5
+	check(not Validator.validate(frac_move)["ok"], "fractional solution block index rejected")
+
 	var tiny_bad: Dictionary = JSON.parse_string(JSON.stringify(tiny))
 	((tiny_bad["solution"] as Array)[0] as Dictionary)["dir"] = 2
 	check(not Validator.validate(tiny_bad)["ok"], "blocked exit in solution rejected")
