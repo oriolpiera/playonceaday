@@ -3,22 +3,23 @@ extends RefCounted
 ## Pure, deterministic generator for Long Arrows.
 ## No scene tree access: unit-testable headless.
 ##
-## Constructive solver-free generation: arrows are placed in a removal order.
-## A cell is either free (0), claimed by an already placed arrow (1), or
-## reserved because an earlier arrow's head ray passes through it (2).
-## A new arrow grows as a random self-avoiding path over free cells; its head
-## ray may cross already placed arrows (they leave earlier) and empty/reserved
-## cells, but not its own body. Every free cell on its ray becomes reserved, so
-## no later arrow can ever block it. The placement order is therefore a valid
-## solution by construction. Several candidate layouts are generated per face
-## and the densest (tie: most arrows) is kept.
+## Constructive solver-free generation over the connected cube surface:
+## arrows are placed in a removal order. A cell is free (0), claimed by an
+## already placed arrow (1), or reserved because an earlier arrow's head ray
+## crosses it (2). A new arrow grows as a random self-avoiding path over free
+## cells (it may cross cube edges onto adjacent faces); its head direction is
+## the direction of the last step on the head's face. Its exit ray is checked
+## on that face only; free cells on the ray become reserved so no later arrow
+## blocks it. The placement order is therefore a valid solution by
+## construction. Several candidate cubes are generated and the densest one
+## with at least one cross-face arrow is kept.
 
 const Rules := preload("res://games/long_arrows/long_arrows_rules.gd")
+const Surface := preload("res://games/long_arrows/long_arrows_surface.gd")
 const CONFIG_PATH := "res://data/long_arrows/difficulty.json"
 const FACE_COUNT := 6
 const CANDIDATES := 24
 const MAX_STALLS := 40
-const GROW_DIRS := [[-1, 0], [1, 0], [0, -1], [0, 1]]
 
 static var _config: Dictionary = {}
 
@@ -54,16 +55,7 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 
-	var arrows: Array = []
-	for face in FACE_COUNT:
-		var layout := _best_face_layout(rng, size, min_len, max_len)
-		for local_arrow in layout:
-			arrows.append({
-				"face": face,
-				"dir": int(local_arrow["dir"]),
-				"cells": (local_arrow["cells"] as Array).duplicate(),
-			})
-
+	var arrows := _best_cube_layout(rng, size, min_len, max_len)
 	var solution := Rules.solve(arrows, size)
 	assert(solution.size() == arrows.size(), "LongArrowsGenerator: constructed an unsolvable cube")
 	return {
@@ -79,17 +71,31 @@ static func generate(seed: int, difficulty: int) -> Dictionary:
 	}
 
 
-static func _best_face_layout(rng: RandomNumberGenerator, size: int, min_len: int, max_len: int) -> Array:
+static func _best_cube_layout(rng: RandomNumberGenerator, size: int, min_len: int, max_len: int) -> Array:
 	var best: Array = []
+	var best_cross := 0
 	var best_cov := -1
 	for _attempt in CANDIDATES:
-		var layout := _face_layout(rng, size, min_len, max_len)
+		var layout := _cube_layout(rng, size, min_len, max_len)
 		var cov := _layout_coverage(layout)
-		if cov > best_cov or (cov == best_cov and layout.size() > best.size()):
+		var cross := _crossing_arrow_count(layout, size)
+		var has_cross := 1 if cross > 0 else 0
+		var better := false
+		if best.is_empty():
+			better = true
+		elif has_cross > best_cross:
+			better = true
+		elif has_cross == best_cross:
+			if cov > best_cov:
+				better = true
+			elif cov == best_cov and layout.size() > best.size():
+				better = true
+		if better:
 			best = layout
+			best_cross = has_cross
 			best_cov = cov
 	if best.is_empty():
-		# Safety fallback: one straight arrow along the top row.
+		# Safety fallback: one straight arrow along the top row of face 0.
 		best.append({"dir": 1, "cells": [0, 1]})
 	return best
 
@@ -101,15 +107,26 @@ static func _layout_coverage(layout: Array) -> int:
 	return cov
 
 
-static func _face_layout(rng: RandomNumberGenerator, size: int, min_len: int, max_len: int) -> Array:
-	var total := size * size
+static func _crossing_arrow_count(layout: Array, size: int) -> int:
+	var count := 0
+	for arrow in layout:
+		var cells: Array = arrow["cells"]
+		var first_face := Surface.face_of(size, int(cells[0]))
+		for i in range(1, cells.size()):
+			if Surface.face_of(size, int(cells[i])) != first_face:
+				count += 1
+				break
+	return count
+
+
+static func _cube_layout(rng: RandomNumberGenerator, size: int, min_len: int, max_len: int) -> Array:
+	var total := Surface.total_cells(size)
 	var state: Array[int] = []
-	for _i in total:
-		state.append(0)
-	var arrows: Array = []
 	var avail: Array[int] = []
 	for i in total:
+		state.append(0)
 		avail.append(i)
+	var arrows: Array = []
 	var stalls := 0
 	while not avail.is_empty() and stalls < MAX_STALLS:
 		var start: int = avail[rng.randi_range(0, avail.size() - 1)]
@@ -117,15 +134,9 @@ static func _face_layout(rng: RandomNumberGenerator, size: int, min_len: int, ma
 		var path: Array[int] = [start]
 		var cur := start
 		while path.size() < target_len:
-			var r := cur / size
-			var c := cur % size
 			var cands: Array[int] = []
-			for d in GROW_DIRS:
-				var rr: int = r + int(d[0])
-				var cc: int = c + int(d[1])
-				if rr < 0 or rr >= size or cc < 0 or cc >= size:
-					continue
-				var nxt := rr * size + cc
+			for dir in 4:
+				var nxt := Surface.neighbor(size, cur, dir)
 				if state[nxt] == 0 and not path.has(nxt):
 					cands.append(nxt)
 			if cands.is_empty():
@@ -137,24 +148,29 @@ static func _face_layout(rng: RandomNumberGenerator, size: int, min_len: int, ma
 			continue
 		var head: int = path[path.size() - 1]
 		var prev: int = path[path.size() - 2]
-		var dir := Rules.direction_between(size, prev, head)
+		var dir := Surface.surface_direction_between(size, prev, head)
 		if dir < 0:
 			stalls += 1
 			continue
-		var ray := Rules.ray_cells(size, head, dir)
+		var head_face := Surface.face_of(size, head)
+		var head_local := Surface.local_of(size, head)
+		var head_ray_local := Rules.ray_cells(size, head_local, dir)
+		var ray_global: Array[int] = []
 		var self_blocked := false
-		for cell in ray:
-			if path.has(cell):
+		for local_cell in head_ray_local:
+			var g := Surface.global_index(size, head_face, local_cell)
+			ray_global.append(g)
+			if path.has(g):
 				self_blocked = true
 				break
 		if self_blocked:
 			stalls += 1
 			continue
-		for cell in path:
-			state[cell] = 1
-		for cell in ray:
-			if state[cell] == 0:
-				state[cell] = 2
+		for g in path:
+			state[g] = 1
+		for g in ray_global:
+			if state[g] == 0:
+				state[g] = 2
 		arrows.append({"dir": dir, "cells": path.duplicate()})
 		avail.clear()
 		for i in total:
