@@ -88,6 +88,31 @@ func _ready() -> void:
 	add_child(game2)
 	await get_tree().process_frame
 	check(game2.total_blocks == 2 and game2.blocks_left == 2, "tiny level loaded")
+	var block0_center: Vector2 = game2.block_pos(0, 2) + Vector2(game2.cell_size, game2.cell_size) * 0.5
+	var block1_center: Vector2 = game2.block_pos(2, 1) + Vector2(game2.cell_size * 2.0, game2.cell_size) * 0.5
+	var touch0_down := InputEventScreenTouch.new()
+	touch0_down.index = 0
+	touch0_down.pressed = true
+	touch0_down.position = block0_center
+	game2._unhandled_input(touch0_down)
+	var touch1_down := InputEventScreenTouch.new()
+	touch1_down.index = 1
+	touch1_down.pressed = true
+	touch1_down.position = block1_center
+	game2._unhandled_input(touch1_down)
+	var touch0_up := InputEventScreenTouch.new()
+	touch0_up.index = 0
+	touch0_up.pressed = false
+	touch0_up.position = block0_center
+	game2._unhandled_input(touch0_up)
+	check(game2.selected_block == 0, "second finger cannot overwrite active touch")
+	check(not game2._pointer_active, "active touch cleared on its release")
+	var touch1_up := InputEventScreenTouch.new()
+	touch1_up.index = 1
+	touch1_up.pressed = false
+	touch1_up.position = block1_center
+	game2._unhandled_input(touch1_up)
+	game2._select_block(-1)
 	var pos_before := Vector2i(int(game2.blocks_logic[0]["x"]), int(game2.blocks_logic[0]["y"]))
 	var view_pos_before: Vector2 = game2.block_views[0].position
 	check(not game2._try_move(0, 1, 1, false), "slide into wall rejected")

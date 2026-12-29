@@ -48,6 +48,8 @@ var selected_block := -1
 var _drag_block := -1
 var _drag_start := Vector2.ZERO
 var _drag_active := false
+var _pointer_active := false
+var _active_touch := -1
 
 # test hooks
 var suppress_reload := false
@@ -115,6 +117,8 @@ func _prepare_level() -> void:
 	selected_block = -1
 	_drag_block = -1
 	_drag_active = false
+	_pointer_active = false
+	_active_touch = -1
 
 
 func _build_scene() -> void:
@@ -202,8 +206,6 @@ func _refresh_progress() -> void:
 # --- input -----------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if busy or finished or stuck:
-		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.device == InputEvent.DEVICE_ID_EMULATION:
@@ -211,19 +213,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return
 		if mb.pressed:
+			if _pointer_active or busy or finished or stuck:
+				return
+			_pointer_active = true
+			_active_touch = -1
 			_on_pointer_down(mb.position)
 		else:
+			if not _pointer_active or _active_touch != -1:
+				return
+			_pointer_active = false
 			_on_pointer_up(mb.position)
 	elif event is InputEventMouseMotion:
+		if not _pointer_active or _active_touch != -1 or busy or finished or stuck:
+			return
 		_on_pointer_move((event as InputEventMouseMotion).position)
 	elif event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
+			if _pointer_active or busy or finished or stuck:
+				return
+			_pointer_active = true
+			_active_touch = st.index
 			_on_pointer_down(st.position)
 		else:
+			if not _pointer_active or _active_touch != st.index:
+				return
+			_pointer_active = false
+			_active_touch = -1
 			_on_pointer_up(st.position)
 	elif event is InputEventScreenDrag:
-		_on_pointer_move((event as InputEventScreenDrag).position)
+		var sd := event as InputEventScreenDrag
+		if not _pointer_active or _active_touch != sd.index or busy or finished or stuck:
+			return
+		_on_pointer_move(sd.position)
 
 
 func _on_pointer_down(pos: Vector2) -> void:
