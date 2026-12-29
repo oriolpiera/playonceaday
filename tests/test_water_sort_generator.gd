@@ -82,7 +82,7 @@ func test_determinism() -> void:
 			var a := Gen.generate(s, d)
 			var b := Gen.generate(s, d)
 			check(JSON.stringify(a) == JSON.stringify(b), "same seed+difficulty identical (seed=%d d=%d)" % [s, d])
-	check(JSON.stringify(Gen.generate(111, 3)) != JSON.stringify(Gen.generate(112, 3)), "different seeds differ")
+	check(Gen.generate(111, 3)["bottles"] != Gen.generate(112, 3)["bottles"], "different seeds differ")
 	check(JSON.stringify(Gen.generate(5, 0)) == JSON.stringify(Gen.generate(5, 1)), "difficulty clamped low")
 	check(JSON.stringify(Gen.generate(5, 99)) == JSON.stringify(Gen.generate(5, 6)), "difficulty clamped high")
 
