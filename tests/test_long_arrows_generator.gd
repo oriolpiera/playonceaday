@@ -81,6 +81,7 @@ func test_rules() -> void:
 	check(Surface.neighbor(3, 2 * per + 3, 3) == 5, "right middle-left left -> front middle-right")
 	check(Surface.surface_direction_between(3, 1, 4 * per + 7) == 0, "entering top face points up")
 	check(Surface.surface_direction_between(3, 4 * per + 7, 1) == 2, "entering front face points down")
+	check(Surface.surface_direction_between(3, 4, 13) == -1, "opposite face centres are not adjacent")
 	var adj_bad := 0
 	var recip_bad := 0
 	for g in Surface.total_cells(3):
@@ -280,6 +281,13 @@ func test_rejects_bad_levels() -> void:
 	var cross_not_adjacent: Dictionary = JSON.parse_string(JSON.stringify(cross))
 	((cross_not_adjacent["arrows"] as Array)[0] as Dictionary)["cells"] = [0, 50]
 	check(not Validator.validate(cross_not_adjacent)["ok"], "non-adjacent cells across faces rejected")
+
+	var opposite_faces: Dictionary = {
+		"version": 1, "game": "long_arrows", "seed": 1, "difficulty": 1, "size": 3,
+		"arrows": [{"dir": 0, "cells": [4, 13]}],
+		"solution": [0],
+	}
+	check(not Validator.validate(opposite_faces)["ok"], "non-adjacent opposite-face path with matching direction rejected")
 
 	var bad_id: Dictionary = JSON.parse_string(JSON.stringify(tiny))
 	bad_id["solution"] = [1, 7]

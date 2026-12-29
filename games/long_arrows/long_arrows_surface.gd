@@ -144,6 +144,8 @@ static func surface_direction_between(size: int, from_g: int, to_g: int) -> int:
 	var fb := face_of(size, to_g)
 	if fa == fb:
 		return local_direction_between(size, local_of(size, from_g), local_of(size, to_g))
+	if not are_adjacent(size, from_g, to_g):
+		return -1
 	var pa := world_center(size, from_g)
 	var pb := world_center(size, to_g)
 	var du := pb.dot(FACE_U[fb]) - pa.dot(FACE_U[fb])
