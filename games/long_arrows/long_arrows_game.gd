@@ -5,6 +5,7 @@ extends Node2D
 
 const Gen := preload("res://games/long_arrows/long_arrows_generator.gd")
 const Rules := preload("res://games/long_arrows/long_arrows_rules.gd")
+const Surface := preload("res://games/long_arrows/long_arrows_surface.gd")
 const Daily := preload("res://core/daily_seed.gd")
 const ViewScript := preload("res://games/long_arrows/long_arrows_view.gd")
 const FlyView := preload("res://games/long_arrows/long_arrows_fly.gd")
@@ -222,7 +223,8 @@ func _handle_tap(screen_pos: Vector2) -> void:
 		return
 	var face := int(pick["face"])
 	var cell := int(pick["cell"])
-	var arrow_id := int((occupancy[face] as Array)[cell])
+	var gidx := Surface.global_index(face_size, face, cell)
+	var arrow_id := int(occupancy[gidx])
 	if arrow_id < 0:
 		return
 	_try_remove(arrow_id)
@@ -238,23 +240,22 @@ func _try_remove(arrow_id: int) -> bool:
 	if not bool(alive[arrow_id]):
 		return false
 	var arrow: Dictionary = arrows_def[arrow_id]
-	var face := int(arrow["face"])
 	var cells: Array = arrow["cells"]
-	if not Rules.is_arrow_removable(arrow, occupancy[face], face_size):
+	if not Rules.is_arrow_removable(arrow, occupancy, face_size):
 		AudioManager.play("invalid")
 		cube_view.shake()
 		cube_view.flash_blocked(arrow_id)
 		return false
 
 	alive[arrow_id] = false
-	Rules.clear_arrow(arrow, occupancy[face])
+	Rules.clear_arrow(arrow, occupancy)
 	arrows_left -= 1
 	moves += 1
 	cube_view.begin_frame()
 	busy = true
 
 	var fly = FlyView.new()
-	fly.setup(cube_view, face, int(arrow["dir"]), cells.duplicate())
+	fly.setup(cube_view, int(arrow["dir"]), cells.duplicate())
 	fx_layer.add_child(fly)
 	AudioManager.play("send", 1.0 + 0.07 * float(int(arrow["dir"])), -4.0)
 	_animate_fly(fly)
@@ -262,8 +263,9 @@ func _try_remove(arrow_id: int) -> bool:
 
 
 func _animate_fly(fly: Node2D) -> void:
+	var duration := clampf(0.40 + float(fly.path_len) * 0.06, 0.45, 0.75)
 	var tw := fly.create_tween()
-	tw.tween_property(fly, "progress", 1.0, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(fly, "progress", 1.0, duration).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	if is_instance_valid(fly):
 		fly.queue_free()

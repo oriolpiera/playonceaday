@@ -3,6 +3,7 @@ extends RefCounted
 ## Pure validator for Long Arrows levels (schema, invariants, solution replay).
 
 const Rules := preload("res://games/long_arrows/long_arrows_rules.gd")
+const Surface := preload("res://games/long_arrows/long_arrows_surface.gd")
 const FACE_COUNT := 6
 
 
@@ -38,13 +39,10 @@ static func validate(level: Dictionary) -> Dictionary:
 		errors.append("no arrows")
 		return {"ok": false, "errors": errors}
 
-	var per_face := size * size
+	var total_cells := Surface.total_cells(size)
 	var owners: Array = []
-	for _f in FACE_COUNT:
-		var face_cells: Array = []
-		for _i in per_face:
-			face_cells.append(-1)
-		owners.append(face_cells)
+	for _i in total_cells:
+		owners.append(-1)
 
 	for arrow_id in arrows.size():
 		var entry: Variant = arrows[arrow_id]
@@ -52,15 +50,11 @@ static func validate(level: Dictionary) -> Dictionary:
 			errors.append("arrow %d is not a dictionary" % arrow_id)
 			continue
 		var arrow: Dictionary = entry
-		if not arrow.has("face") or not arrow.has("dir") or not arrow.has("cells"):
-			errors.append("arrow %d missing face/dir/cells" % arrow_id)
+		if not arrow.has("dir") or not arrow.has("cells"):
+			errors.append("arrow %d missing dir/cells" % arrow_id)
 			continue
-		if not _is_number(arrow["face"]) or not _is_number(arrow["dir"]):
-			errors.append("arrow %d face/dir is not a number" % arrow_id)
-			continue
-		var face := int(arrow["face"])
-		if face < 0 or face >= FACE_COUNT:
-			errors.append("arrow %d invalid face %d" % [arrow_id, face])
+		if not _is_number(arrow["dir"]):
+			errors.append("arrow %d dir is not a number" % arrow_id)
 			continue
 		var dir := int(arrow["dir"])
 		if dir < 0 or dir > 3:
@@ -82,22 +76,22 @@ static func validate(level: Dictionary) -> Dictionary:
 				cells_numeric = false
 				continue
 			var cell := int(cell_val)
-			if cell < 0 or cell >= per_face:
+			if cell < 0 or cell >= total_cells:
 				errors.append("arrow %d cell %d out of range" % [arrow_id, cell])
 				continue
 			if seen_cells.has(cell):
 				errors.append("arrow %d repeats cell %d" % [arrow_id, cell])
 			seen_cells[cell] = true
-			if int((owners[face] as Array)[cell]) != -1:
-				errors.append("arrow %d overlaps cell %d on face %d" % [arrow_id, cell, face])
+			if int(owners[cell]) != -1:
+				errors.append("arrow %d overlaps cell %d" % [arrow_id, cell])
 			else:
-				(owners[face] as Array)[cell] = arrow_id
+				owners[cell] = arrow_id
 			if prev >= 0:
-				if Rules.direction_between(size, prev, cell) < 0:
+				if Surface.surface_direction_between(size, prev, cell) < 0:
 					errors.append("arrow %d cells %d -> %d are not adjacent" % [arrow_id, prev, cell])
 			prev = cell
 		if cells_numeric and cells.size() >= 2:
-			var expected_dir := Rules.direction_between(size, int(cells[cells.size() - 2]), int(cells[cells.size() - 1]))
+			var expected_dir := Surface.surface_direction_between(size, int(cells[cells.size() - 2]), int(cells[cells.size() - 1]))
 			if dir != expected_dir:
 				errors.append("arrow %d dir %d does not match head segment %d" % [arrow_id, dir, expected_dir])
 
@@ -136,14 +130,12 @@ static func _replay(level: Dictionary, errors: Array[String]) -> void:
 			return
 		seen[arrow_id] = true
 		var arrow: Dictionary = arrows[arrow_id]
-		var face := int(arrow["face"])
-		if not Rules.is_arrow_removable(arrow, occupancy[face], size):
+		if not Rules.is_arrow_removable(arrow, occupancy, size):
 			errors.append("step %d: arrow %d is blocked" % [step, arrow_id])
 			return
-		Rules.clear_arrow(arrow, occupancy[face])
+		Rules.clear_arrow(arrow, occupancy)
 
-	for face in FACE_COUNT:
-		for owner in (occupancy[face] as Array):
-			if int(owner) != -1:
-				errors.append("arrows remain after solution")
-				return
+	for owner in occupancy:
+		if int(owner) != -1:
+			errors.append("arrows remain after solution")
+			return

@@ -35,6 +35,14 @@ func _ready() -> void:
 	var exp_arrows: int = game.arrows_def.size()
 	check(game.face_size == exp_size, "daily cube has size %d" % exp_size)
 	check(game.total_arrows == exp_arrows and exp_arrows > 0, "daily has %d arrows" % exp_arrows)
+	var cross_count := 0
+	for arrow in game.arrows_def:
+		var acells: Array = arrow["cells"]
+		for i in range(1, acells.size()):
+			if int(acells[i]) / (exp_size * exp_size) != int(acells[i - 1]) / (exp_size * exp_size):
+				cross_count += 1
+				break
+	check(cross_count >= 1, "daily has at least one cross-face arrow")
 	check(game.arrows_left == exp_arrows, "arrows_left starts full")
 	check(game.cube_view != null, "cube view exists")
 	check(game.cube_view.visible_faces().size() == 3, "three faces visible initially")
@@ -68,8 +76,8 @@ func _ready() -> void:
 	var tiny_level := {
 		"version": 1, "game": "long_arrows", "seed": 1, "difficulty": 1, "size": 3,
 		"arrows": [
-			{"face": 0, "dir": 1, "cells": [0, 1]},
-			{"face": 0, "dir": 0, "cells": [4, 5, 2]},
+			{"dir": 1, "cells": [0, 1]},
+			{"dir": 0, "cells": [4, 5, 2]},
 		],
 		"solution": [1, 0],
 	}
@@ -110,8 +118,12 @@ func _ready() -> void:
 	await _wait_idle(game2)
 	check(game2.arrows_left == 1 and not game2.finished, "one arrow left, still playing")
 
-	# tap the newly freed long arrow
+	# tap the newly freed long arrow; the release spawns a snake-path fly view
 	game2._handle_tap(game2.cube_view.cell_screen_center(0, 0))
+	check(game2.busy, "removal starts release animation")
+	check(game2.fx_layer.get_child_count() >= 1, "snake fly view spawned")
+	var fly_child = game2.fx_layer.get_child(game2.fx_layer.get_child_count() - 1)
+	check(fly_child.path_len > 0.0, "fly track has a positive path length")
 	await _wait_idle(game2)
 	check(game2.finished, "tiny level finished")
 	check(game2.arrows_left == 0 and game2.moves == 2, "tiny level fully cleared")
@@ -122,11 +134,11 @@ func _ready() -> void:
 	var stuck_level := {
 		"version": 1, "game": "long_arrows", "seed": 1, "difficulty": 1, "size": 2,
 		"arrows": [
-			{"face": 0, "dir": 0, "cells": [0]},
-			{"face": 1, "dir": 1, "cells": [0]},
-			{"face": 1, "dir": 2, "cells": [1]},
-			{"face": 1, "dir": 0, "cells": [2]},
-			{"face": 1, "dir": 3, "cells": [3]},
+			{"dir": 0, "cells": [0]},
+			{"dir": 1, "cells": [4]},
+			{"dir": 2, "cells": [5]},
+			{"dir": 0, "cells": [6]},
+			{"dir": 3, "cells": [7]},
 		],
 		"solution": [],
 	}

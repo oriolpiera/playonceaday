@@ -17,7 +17,7 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
 | Pixel Pop | 4 | 4 | 6x6, 4 colours, 20% hard pixels |
 | Sand Sort | 4 | 4 | 12 buckets (4x3), 48 blocks, 7 columns |
 | Cube Arrows | 4 | 3 | 6 faces 4x4, 72% filled (~54–75 arrows) |
-| Long Arrows | 4 | 3 | 6 faces 4x4, long bent arrow paths (~28–34 arrows) |
+| Long Arrows | 4 | 3 | 6 faces 4x4, long bent + cross-face arrow paths (~22–28 arrows) |
 
 - Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`, `docs/design/cube-arrows.md`, `docs/design/long-arrows.md`
 - Games:
@@ -27,7 +27,7 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
   - **Pixel Pop** — Pixel Flow-style: simple pixel-art picture boards, 3 parallel shooter queues + bench, peel layers, hard pixels, moves vs achievable par.
   - **Sand Sort** — Sand Loop-style: send buckets onto a 5-slot conveyor to collect layered sand artwork; locked buckets unlock by adjacency; conveyor can clog (stuck).
   - **Cube Arrows** — rotate a 3D cube and tap arrows that can slide out along their face without hitting another arrow.
-  - **Long Arrows** — white cube covered in long, bendable black arrow paths; rotate and free arrows whose head-to-edge ray is clear.
+  - **Long Arrows** — white cube covered in long, bendable black arrow paths (some wrap across cube edges); rotate, free arrows whose head-to-edge ray is clear, and watch them snake out along their path.
 - Daily mapping: `data/schedule.json` rotates the seven games by date; registry in `core/game_registry.gd`.
 
 ## Run
@@ -107,7 +107,7 @@ games/lights_out/     generator, GF(2) solver, validator, tile view, controller
 games/pixel_pop/      rules (exposure/lap), picture library, generator, validator, views, controller
 games/sand_sort/      rules (conveyor resolve), DFS solver, generator, validator, views, controller
 games/cube_arrows/    rules (removal), generator, validator, orthographic cube view, fly view, controller
-games/long_arrows/    rules (long path rays), constructive generator, validator, white cube view, fly view, controller
+games/long_arrows/    surface geometry, rules (long path rays), constructive generator, validator, white cube view, snake fly view, controller
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look),
                       ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button
