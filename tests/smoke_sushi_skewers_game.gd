@@ -48,6 +48,13 @@ func _ready() -> void:
 	check(game.belt_logic.is_empty() and game.belt_piece_views.is_empty(), "belt starts empty")
 	check(game.order_views[0].has_order(), "first customer card shows an order")
 	check(game.progress_label.text.contains("Served 0/%d" % game.total_pieces), "progress label shows 0 served")
+	# Belt slots sit on a circle (round conveyor table).
+	var seen_slots := {}
+	for i in game.belt_capacity:
+		var slot_center: Vector2 = game.belt_slot_center(i)
+		check(absf(slot_center.distance_to(game.TABLE_CENTER) - game.TABLE_RING_R) < 0.01, "belt slot %d on ring radius" % i)
+		seen_slots[Vector2i(slot_center.round())] = true
+	check(seen_slots.size() == game.belt_capacity, "belt slots are distinct around the circle")
 
 	# Illegal picks leave the state untouched.
 	var before_state := JSON.stringify([game.skewers_logic, game.belt_logic, game.progress])

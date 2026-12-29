@@ -97,11 +97,12 @@ Difficulty table `data/sushi_skewers/difficulty.json` (daily default 4, practice
   shake on invalid tap, bounce on pick.
 - `sushi_order_view.gd`: glossy customer card with vector face avatar, recipe tray grid
   (4 columns), served pieces dimmed, next piece highlighted and enlarged.
-- `sushi_belt_view.gd`: animated conveyor slats and rollers between the customers and the
-  skewers; placed pieces ride on belt slot positions.
-- `sushi_skewers_game.gd`: 1080x1920 layout, shared glossy backdrop (frame, belt tray,
-  skewer sockets, progress pill), title/mode/time/progress/hint HUD and shared hamburger
-  menu. Progress reads `Served x/y - Orders a/b - Belt c/d`.
+- `sushi_belt_view.gd`: circular conveyor table with glossy rim, rotating slats, plate
+  pads around the ring (one per belt slot) and an illustrated chef centerpiece; placed
+  pieces ride on belt slot positions around the circle.
+- `sushi_skewers_game.gd`: 1080x1920 layout, shared glossy backdrop (frame, skewer sockets,
+  progress pill), active customer cards above the round table, title/mode/time/progress/
+  hint HUD and shared hamburger menu. Progress reads `Served x/y - Orders a/b - Belt c/d`.
 - Juice: pick arc from skewer to belt, served pieces arc into customer cards with dust and
   rising pops, order-complete bounce/chime, full-belt stuck overlay, win confetti/fanfare.
   Audio reuses existing placeholder SFX (`click`, `send`, `pop`, `box_full`, `invalid`, `win`).

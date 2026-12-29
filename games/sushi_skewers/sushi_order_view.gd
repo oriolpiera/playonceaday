@@ -96,7 +96,7 @@ func _build_icons() -> void:
 		return
 	var w := card_size.x
 	var h := card_size.y
-	var avatar_r := clampf(w * 0.155, 30.0, 44.0)
+	var avatar_r := clampf(w * 0.155, 30.0, 42.0)
 	var grid_top := avatar_r * 2.0 + 34.0
 	var grid_rect := Rect2(12.0, grid_top, w - 24.0, h - grid_top - 14.0)
 	var cols := mini(4, count)
@@ -151,7 +151,7 @@ func _draw() -> void:
 		Style.outline_round_rect(self, Rect2(-3.0, -3.0, w + 6.0, h + 6.0), r + 3.0, Color("#ffd45e"), 5.0, 8)
 
 	# Customer avatar.
-	var avatar_r := clampf(w * 0.155, 30.0, 44.0)
+	var avatar_r := clampf(w * 0.155, 30.0, 42.0)
 	var cx := w * 0.5
 	var cy := avatar_r + 14.0
 	var skin := Color(SKIN_COLORS[posmod(order_id, SKIN_COLORS.size())])

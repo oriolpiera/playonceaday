@@ -39,7 +39,7 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
   - **Water Sort** — tap-tap bottle pouring: move contiguous top colour runs into empty or matching bottles, sort every colour, avoid deadlocks.
   - **Block Jam** — slide coloured blocks to matching border gates through walls and blockers; can get stuck.
   - **Goods Sort** — move exposed goods between limited shelves; three identical goods clear with a pop (can get stuck).
-  - **Sushi Skewers** — tap the top piece of 5 skewer rows to place sushi on a capacity-limited belt; active customers take matching pieces in recipe order and a full belt jams the kitchen.
+  - **Sushi Skewers** — tap the top piece of 5 skewer rows to place sushi on a circular conveyor table with limited belt slots; active customers take matching pieces in recipe order and a full belt jams the kitchen.
 - Daily mapping: `data/schedule.json` rotates the thirteen games by date; registry in `core/game_registry.gd`.
 
 ## Run

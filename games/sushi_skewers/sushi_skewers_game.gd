@@ -24,22 +24,24 @@ const Style := preload("res://scripts/ui/arcade_style.gd")
 const GAME_ID := "sushi_skewers"
 const BOARD := Vector2(1080.0, 1920.0)
 
-const ORDER_Y := 286.0
-const ORDER_H := 348.0
+const ORDER_Y := 258.0
+const ORDER_H := 264.0
 const ORDER_AREA_X := 72.0
 const ORDER_AREA_W := 936.0
 const ORDER_GAP := 16.0
 const ORDER_MAX_W := 340.0
-const BELT_RECT := Rect2(64.0, 696.0, 952.0, 132.0)
-const BELT_PIECE_SIZE := 86.0
-const BELT_SLOT_STEP := 148.0
-const SKEWER_AREA_TOP := 852.0
-const SKEWER_AREA_H := 936.0
+const TABLE_CENTER := Vector2(540.0, 758.0)
+const TABLE_OUTER_R := 218.0
+const TABLE_INNER_R := 132.0
+const TABLE_RING_R := 175.0
+const BELT_PIECE_SIZE := 76.0
+const SKEWER_AREA_TOP := 1000.0
+const SKEWER_AREA_H := 790.0
 const SKEWER_AREA_X := 50.0
 const SKEWER_AREA_W := 980.0
 const SKEWER_GAP := 14.0
-const SKEWER_BASE_Y := 1736.0
-const STACK_SPAN := 812.0
+const SKEWER_BASE_Y := 1730.0
+const STACK_SPAN := 680.0
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -171,7 +173,7 @@ func _layout() -> void:
 	var max_stack := 1
 	for stack in skewers_logic:
 		max_stack = maxi(max_stack, (stack as Array).size())
-	step_y = clampf(STACK_SPAN / float(maxi(1, max_stack - 1)), 40.0, 82.0)
+	step_y = clampf(STACK_SPAN / float(maxi(1, max_stack - 1)), 36.0, 82.0)
 	if max_stack <= 1:
 		step_y = 82.0
 	piece_size = minf(col_w * 0.68, minf(82.0, step_y * 1.16))
@@ -179,7 +181,7 @@ func _layout() -> void:
 	# Keep the whole stack inside the skewer area even for very tall stacks.
 	if max_block > STACK_SPAN + piece_size:
 		step_y = (STACK_SPAN - piece_size * 0.5) / float(maxi(1, max_stack - 1))
-		step_y = maxf(step_y, 30.0)
+		step_y = maxf(step_y, 28.0)
 		piece_size = minf(col_w * 0.68, minf(82.0, step_y * 1.16))
 	for i in count:
 		var cx := SKEWER_AREA_X + float(i) * (col_w + SKEWER_GAP)
@@ -191,8 +193,6 @@ func _build_scene() -> void:
 	backdrop.frame_rect = Rect2(28.0, 248.0, 1024.0, 1568.0)
 	backdrop.frame_radius = 58.0
 	backdrop.frame_grid = false
-	backdrop.tray_rect = BELT_RECT
-	backdrop.tray_radius = 42.0
 	backdrop.progress_pill_rect = Rect2(150.0, 186.0, 780.0, 54.0)
 	var sockets: Array[Rect2] = []
 	for rect in skewer_rects:
@@ -205,8 +205,8 @@ func _build_scene() -> void:
 	belt_layer = Node2D.new()
 	add_child(belt_layer)
 	belt_view = BeltView.new()
-	belt_view.setup(BELT_RECT.size)
-	belt_view.position = BELT_RECT.position
+	belt_view.setup(TABLE_OUTER_R, TABLE_INNER_R, TABLE_RING_R, belt_capacity, BELT_PIECE_SIZE)
+	belt_view.position = TABLE_CENTER
 	belt_layer.add_child(belt_view)
 
 	skewers_layer = Node2D.new()
@@ -296,10 +296,9 @@ func skewer_top_center(skewer_idx: int) -> Vector2:
 
 
 func belt_slot_center(slot: int) -> Vector2:
-	var mid_y := BELT_RECT.position.y + BELT_RECT.size.y * 0.5
-	var span := BELT_SLOT_STEP * float(maxi(0, belt_capacity - 1))
-	var start_x := BOARD.x * 0.5 - span * 0.5
-	return Vector2(start_x + float(slot) * BELT_SLOT_STEP, mid_y)
+	var slots := maxi(1, belt_capacity)
+	var angle := -PI * 0.5 + TAU * float(posmod(slot, slots)) / float(slots)
+	return TABLE_CENTER + Vector2(cos(angle), sin(angle)) * TABLE_RING_R
 
 
 # --- input -------------------------------------------------------------------
