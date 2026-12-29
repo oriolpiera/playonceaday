@@ -47,6 +47,10 @@ func _ready() -> void:
 	check(Registry.resolve_difficulty("pipe_rotate", "practice", 0) == 3, "pipe default practice level 3")
 	check(Registry.resolve_difficulty("pixel_pop", "daily", 0) == 4, "pixel default daily level 4")
 	check(Registry.resolve_difficulty("sand_sort", "daily", 0) == 4, "sand default daily level 4")
+	check(Registry.resolve_difficulty("cube_arrows", "daily", 0) == 4, "cube daily default level 4")
+	check(Registry.resolve_difficulty("cube_arrows", "practice", 0) == 3, "cube practice default level 3")
+	check(Registry.resolve_difficulty("long_arrows", "daily", 0) == 4, "long arrows daily default level 4")
+	check(Registry.resolve_difficulty("long_arrows", "practice", 0) == 3, "long arrows practice default level 3")
 
 	# a daily game controller honours GameSession.difficulty
 	GameSession.game_id = "sand_sort"

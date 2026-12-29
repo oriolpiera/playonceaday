@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://games/long_arrows/long_arrows_game.gd" id="1_long_arrows"]
+
+[node name="LongArrowsGame" type="Node2D"]
+script = ExtResource("1_long_arrows")

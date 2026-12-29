@@ -29,6 +29,16 @@ const GAMES := {
 		"scene": "res://games/sand_sort/sand_sort_game.tscn",
 		"practice_difficulty": 4,
 	},
+	"cube_arrows": {
+		"title": "CUBE ARROWS",
+		"scene": "res://games/cube_arrows/cube_arrows_game.tscn",
+		"practice_difficulty": 3,
+	},
+	"long_arrows": {
+		"title": "LONG ARROWS",
+		"scene": "res://games/long_arrows/long_arrows_game.tscn",
+		"practice_difficulty": 3,
+	},
 }
 
 static var _configs: Dictionary = {}
