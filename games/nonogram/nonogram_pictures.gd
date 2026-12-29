@@ -387,3 +387,26 @@ static func filled_count(picture: Dictionary) -> int:
 	for v in mask:
 		count += int(v)
 	return count
+
+
+## Expected mask for a generator fallback name: `seed_bar_<n>` fills the middle
+## row; `seed_bar_<n>_<y>` fills row y. Returns an empty array for invalid names.
+static func fallback_mask(n: int, picture_name: String) -> PackedByteArray:
+	var base := "seed_bar_%d" % n
+	var bar_y := -1
+	if picture_name == base:
+		bar_y = n / 2
+	elif picture_name.begins_with(base + "_"):
+		var suffix := picture_name.substr(base.length() + 1)
+		if suffix.is_empty() or not suffix.is_valid_int():
+			return PackedByteArray()
+		bar_y = int(suffix)
+	else:
+		return PackedByteArray()
+	if bar_y < 0 or bar_y >= n:
+		return PackedByteArray()
+	var mask := PackedByteArray()
+	mask.resize(n * n)
+	for x in n:
+		mask[bar_y * n + x] = 1
+	return mask

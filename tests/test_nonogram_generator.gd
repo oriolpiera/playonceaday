@@ -205,6 +205,59 @@ func test_rejects_bad_levels() -> void:
 	bad_size["difficulty"] = 3
 	check(not Validator.validate(bad_size)["ok"], "size/difficulty mismatch rejected")
 
+	# Fallback picture names must still match their expected seed_bar mask.
+	var house_mask := Pictures.mask_for(Pictures.by_name("house"))
+	var house_arr: Array = []
+	for v in house_mask:
+		house_arr.append(int(v))
+	var house_clues := Rules.compute_clues(house_mask, 5, 5)
+	var house_level := {
+		"version": 1, "game": "nonogram", "seed": 1, "difficulty": 1,
+		"size": 5, "picture": "house",
+		"row_clues": house_clues["rows"],
+		"col_clues": house_clues["cols"],
+		"solution": house_arr,
+	}
+	check(Validator.validate(house_level)["ok"], "house fixture valid")
+	var fake_fallback: Dictionary = house_level.duplicate(true)
+	fake_fallback["picture"] = "seed_bar_5"
+	var fake_res := Validator.validate(fake_fallback)
+	check(not fake_res["ok"], "seed_bar picture with wrong mask rejected")
+
+	var bar_mask := Pictures.fallback_mask(5, "seed_bar_5")
+	check(not bar_mask.is_empty(), "seed_bar_5 fallback mask parsed")
+	var bar_arr: Array = []
+	for v in bar_mask:
+		bar_arr.append(int(v))
+	var bar_clues := Rules.compute_clues(bar_mask, 5, 5)
+	var bar_level := {
+		"version": 1, "game": "nonogram", "seed": 1, "difficulty": 1,
+		"size": 5, "picture": "seed_bar_5",
+		"row_clues": bar_clues["rows"],
+		"col_clues": bar_clues["cols"],
+		"solution": bar_arr,
+	}
+	check(Validator.validate(bar_level)["ok"], "valid seed_bar_5 fallback accepted")
+	var bar1_mask := Pictures.fallback_mask(5, "seed_bar_5_1")
+	check(not bar1_mask.is_empty(), "seed_bar_5_1 fallback mask parsed")
+	var bar1_arr: Array = []
+	for v in bar1_mask:
+		bar1_arr.append(int(v))
+	var bar1_clues := Rules.compute_clues(bar1_mask, 5, 5)
+	var bar1_level := {
+		"version": 1, "game": "nonogram", "seed": 1, "difficulty": 1,
+		"size": 5, "picture": "seed_bar_5_1",
+		"row_clues": bar1_clues["rows"],
+		"col_clues": bar1_clues["cols"],
+		"solution": bar1_arr,
+	}
+	check(Validator.validate(bar1_level)["ok"], "valid seed_bar_5_1 fallback accepted")
+	var bad_bar: Dictionary = bar_level.duplicate(true)
+	bad_bar["picture"] = "seed_bar_5_9"
+	check(not Validator.validate(bad_bar)["ok"], "out-of-range fallback row rejected")
+	bad_bar["picture"] = "seed_bar_5_bad"
+	check(not Validator.validate(bad_bar)["ok"], "malformed fallback name rejected")
+
 	# Clues + solution consistent but non-unique (permutation ambiguity).
 	var diag_sol: Array = []
 	for y in 5:

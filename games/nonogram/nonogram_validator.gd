@@ -83,7 +83,13 @@ static func validate(level: Dictionary) -> Dictionary:
 	var pic_name := str(level["picture"])
 	var picture := Pictures.by_name(pic_name)
 	if picture.is_empty():
-		if not pic_name.begins_with("seed_bar_"):
+		if pic_name.begins_with("seed_bar_"):
+			var fallback_mask := Pictures.fallback_mask(n, pic_name)
+			if fallback_mask.is_empty():
+				errors.append("unknown picture: %s" % pic_name)
+			elif fallback_mask != solution:
+				errors.append("solution does not match picture %s" % pic_name)
+		else:
 			errors.append("unknown picture: %s" % pic_name)
 	else:
 		if Pictures.size_of(picture) != n:
@@ -93,10 +99,9 @@ static func validate(level: Dictionary) -> Dictionary:
 			if mask != solution:
 				errors.append("solution does not match picture %s" % pic_name)
 
-	if errors.is_empty():
-		var clues := {"rows": rows_v, "cols": cols_v}
-		if Solver.count_solutions(clues, n, n, 2) != 1:
-			errors.append("solution is not unique")
+	var clues := {"rows": rows_v, "cols": cols_v}
+	if Solver.count_solutions(clues, n, n, 2) != 1:
+		errors.append("solution is not unique")
 
 	return {"ok": errors.is_empty(), "errors": errors}
 
