@@ -162,16 +162,25 @@ func cell_screen_center(face: int, cell: int, lift: float = 0.0) -> Vector2:
 	return face_point(face, st.x, st.y, lift)
 
 
-func arrow_shaft_points(face: int, cells: Array, offset_world: Vector3 = Vector3.ZERO, lift: float = 0.035) -> PackedVector2Array:
+## 2D affine transform mapping face-local (s, t) coordinates to the screen.
+## Drawing shafts, caps and heads in face coordinates lets the perspective
+## squash them together with the cell hit targets at grazing angles.
+func face_transform(face: int, lift: float = 0.0, local_offset: Vector2 = Vector2.ZERO) -> Transform2D:
+	var center_world := face_world_point(face, local_offset.x, local_offset.y, lift)
+	var origin := _project_world(center_world)
+	var x_axis := _project_world(center_world + FACE_U[face]) - origin
+	var y_axis := _project_world(center_world + FACE_V[face]) - origin
+	return Transform2D(x_axis, y_axis, origin)
+
+
+func arrow_shaft_points_local(cells: Array) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	for cell in cells:
-		var st := cell_local(face_size, int(cell))
-		var w := face_world_point(face, st.x, st.y, lift) + offset_world
-		pts.append(_project_world(w))
+		pts.append(cell_local(face_size, int(cell)))
 	return pts
 
 
-func arrow_head_polygon(face: int, head_cell: int, dir: int, offset_world: Vector3 = Vector3.ZERO, lift: float = 0.038) -> PackedVector2Array:
+func arrow_head_local_polygon(head_cell: int, dir: int) -> PackedVector2Array:
 	var st := cell_local(face_size, head_cell)
 	var cell_w := 2.0 / float(face_size)
 	var dvec := Vector2(DIR_ST[dir].x, DIR_ST[dir].y)
@@ -179,22 +188,16 @@ func arrow_head_polygon(face: int, head_cell: int, dir: int, offset_world: Vecto
 	var tip := st + dvec * cell_w * 0.36
 	var base_c := st - dvec * cell_w * 0.18
 	var half := cell_w * 0.32
-	var local_pts := [
+	return PackedVector2Array([
 		tip,
 		base_c + perp * half,
 		base_c - perp * half,
-	]
-	var out := PackedVector2Array()
-	for lp in local_pts:
-		var p2: Vector2 = lp
-		var w := face_world_point(face, p2.x, p2.y, lift) + offset_world
-		out.append(_project_world(w))
-	return out
+	])
 
 
-func arrow_line_width() -> float:
-	var cell_screen := cube_scale * (2.0 / float(face_size))
-	return cell_screen * 0.32
+func arrow_line_width_local() -> float:
+	var cell_w := 2.0 / float(face_size)
+	return cell_w * 0.32
 
 
 func arrow_color(arrow_id: int) -> Color:
@@ -278,30 +281,32 @@ func _draw_face(face: int, rotated_normal: Vector3) -> void:
 			draw_colored_polygon(tile, Color(1, 1, 1, 0.42))
 			_draw_closed_polyline(tile, Color(0.66, 0.73, 0.87, 0.72), 1.6)
 
+	draw_set_transform_matrix(face_transform(face, 0.035))
+	var width := arrow_line_width_local()
 	for arrow_id in arrows.size():
 		if not bool(alive[arrow_id]):
 			continue
 		var arrow: Dictionary = arrows[arrow_id]
 		if int(arrow["face"]) != face:
 			continue
-		_draw_arrow(arrow_id, face, arrow)
+		_draw_arrow_local(arrow_id, arrow, width)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _draw_arrow(arrow_id: int, face: int, arrow: Dictionary) -> void:
+func _draw_arrow_local(arrow_id: int, arrow: Dictionary, width: float) -> void:
 	var cells: Array = arrow["cells"]
 	var dir := int(arrow["dir"])
 	var color := arrow_color(arrow_id)
-	var width := arrow_line_width()
-	var pts := arrow_shaft_points(face, cells)
+	var pts := arrow_shaft_points_local(cells)
 	if pts.size() >= 2:
 		draw_polyline(pts, color, width, true)
 	for p in pts:
 		draw_circle(p, width * 0.5, color)
 	var head_cell := int(cells[cells.size() - 1])
-	var head := arrow_head_polygon(face, head_cell, dir)
+	var head := arrow_head_local_polygon(head_cell, dir)
 	draw_colored_polygon(head, color)
 	# Slight white separation line under the head keeps dense arrows readable.
-	_draw_closed_polyline(head, Color(1, 1, 1, 0.10), 1.2)
+	_draw_closed_polyline(head, Color(1, 1, 1, 0.10), width * 0.04)
 
 
 func _draw_closed_polyline(pts: PackedVector2Array, color: Color, width: float) -> void:

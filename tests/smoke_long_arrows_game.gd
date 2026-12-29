@@ -80,6 +80,12 @@ func _ready() -> void:
 	check(game2.face_size == 3 and game2.total_arrows == 2, "tiny level loaded")
 	check(game2.cube_view.visible_faces().has(0), "front face visible initially")
 	check((game2.arrows_def[1]["cells"] as Array).size() == 3, "bent arrow keeps 3 cells")
+	# Arrow geometry is drawn through the face transform, matching cell projection.
+	var local_probe := Vector2(0.13, -0.21)
+	var xf_probe: Transform2D = game2.cube_view.face_transform(0, 0.035)
+	var via_xf: Vector2 = xf_probe * local_probe
+	var via_proj: Vector2 = game2.cube_view.face_point(0, local_probe.x, local_probe.y, 0.035)
+	check(via_xf.distance_to(via_proj) < 0.01, "face transform matches face projection")
 
 	# drag rotates the cube and does not count as a tap
 	var yaw0: float = game2.cube_view.yaw

@@ -27,15 +27,17 @@ func setup(p_cube_view: Node2D, p_face: int, p_dir: int, p_cells: Array) -> void
 func _draw() -> void:
 	if cube_view == null or cells.is_empty():
 		return
-	var dir_world: Vector3 = cube_view.face_world_direction(face, dir)
-	var offset: Vector3 = dir_world * (progress * travel)
+	var st: Vector2 = ViewScript.DIR_ST[dir]
+	var local_offset := st * (progress * travel)
+	draw_set_transform_matrix(cube_view.face_transform(face, 0.035, local_offset))
 	var color: Color = ViewScript.ARROW_COLOR
-	var width: float = cube_view.arrow_line_width()
-	var pts: PackedVector2Array = cube_view.arrow_shaft_points(face, cells, offset)
+	var width: float = cube_view.arrow_line_width_local()
+	var pts: PackedVector2Array = cube_view.arrow_shaft_points_local(cells)
 	if pts.size() >= 2:
 		draw_polyline(pts, color, width, true)
 	for p in pts:
 		draw_circle(p, width * 0.5, color)
 	var head_cell: int = int(cells[cells.size() - 1])
-	var head: PackedVector2Array = cube_view.arrow_head_polygon(face, head_cell, dir, offset)
+	var head: PackedVector2Array = cube_view.arrow_head_local_polygon(head_cell, dir)
 	draw_colored_polygon(head, color)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
