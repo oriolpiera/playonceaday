@@ -126,6 +126,26 @@ func test_rejects_bad_levels() -> void:
 	wrong_game["game"] = "sand_sort"
 	check(not Validator.validate(wrong_game)["ok"], "wrong game id rejected")
 
+	var faces_not_array: Dictionary = JSON.parse_string(JSON.stringify(base))
+	faces_not_array["faces"] = "nope"
+	check(not Validator.validate(faces_not_array)["ok"], "faces not an array rejected")
+
+	var face_not_array: Dictionary = JSON.parse_string(JSON.stringify(base))
+	(face_not_array["faces"] as Array)[0] = "nope"
+	check(not Validator.validate(face_not_array)["ok"], "face not an array rejected")
+
+	var solution_not_array: Dictionary = JSON.parse_string(JSON.stringify(base))
+	solution_not_array["solution"] = "nope"
+	check(not Validator.validate(solution_not_array)["ok"], "solution not an array rejected")
+
+	var solution_non_numeric: Dictionary = JSON.parse_string(JSON.stringify(base))
+	(solution_non_numeric["solution"] as Array)[0] = [1]
+	check(not Validator.validate(solution_non_numeric)["ok"], "non-numeric solution entry rejected")
+
+	var size_not_number: Dictionary = JSON.parse_string(JSON.stringify(base))
+	size_not_number["size"] = "big"
+	check(not Validator.validate(size_not_number)["ok"], "non-numeric size rejected")
+
 	var missing_key: Dictionary = JSON.parse_string(JSON.stringify(base))
 	missing_key.erase("faces")
 	check(not Validator.validate(missing_key)["ok"], "missing faces key rejected")

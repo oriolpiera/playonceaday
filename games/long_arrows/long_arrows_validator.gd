@@ -6,6 +6,10 @@ const Rules := preload("res://games/long_arrows/long_arrows_rules.gd")
 const FACE_COUNT := 6
 
 
+static func _is_number(v: Variant) -> bool:
+	return (v is int) or (v is float)
+
+
 static func validate(level: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
 
@@ -18,13 +22,19 @@ static func validate(level: Dictionary) -> Dictionary:
 	if str(level["game"]) != "long_arrows":
 		errors.append("wrong game id: %s" % str(level["game"]))
 
+	if not _is_number(level["size"]):
+		errors.append("size is not a number")
+		return {"ok": false, "errors": errors}
 	var size := int(level["size"])
 	if size < 2 or size > 8:
 		errors.append("size out of range: %d" % size)
 		return {"ok": false, "errors": errors}
 
+	if not (level["arrows"] is Array):
+		errors.append("arrows is not an array")
+		return {"ok": false, "errors": errors}
 	var arrows: Array = level["arrows"]
-	if not (level["arrows"] is Array) or arrows.is_empty():
+	if arrows.is_empty():
 		errors.append("no arrows")
 		return {"ok": false, "errors": errors}
 
@@ -45,6 +55,9 @@ static func validate(level: Dictionary) -> Dictionary:
 		if not arrow.has("face") or not arrow.has("dir") or not arrow.has("cells"):
 			errors.append("arrow %d missing face/dir/cells" % arrow_id)
 			continue
+		if not _is_number(arrow["face"]) or not _is_number(arrow["dir"]):
+			errors.append("arrow %d face/dir is not a number" % arrow_id)
+			continue
 		var face := int(arrow["face"])
 		if face < 0 or face >= FACE_COUNT:
 			errors.append("arrow %d invalid face %d" % [arrow_id, face])
@@ -62,7 +75,12 @@ static func validate(level: Dictionary) -> Dictionary:
 			continue
 		var seen_cells := {}
 		var prev := -1
+		var cells_numeric := true
 		for cell_val in cells:
+			if not _is_number(cell_val):
+				errors.append("arrow %d has a non-numeric cell" % arrow_id)
+				cells_numeric = false
+				continue
 			var cell := int(cell_val)
 			if cell < 0 or cell >= per_face:
 				errors.append("arrow %d cell %d out of range" % [arrow_id, cell])
@@ -78,7 +96,7 @@ static func validate(level: Dictionary) -> Dictionary:
 				if Rules.direction_between(size, prev, cell) < 0:
 					errors.append("arrow %d cells %d -> %d are not adjacent" % [arrow_id, prev, cell])
 			prev = cell
-		if cells.size() >= 2:
+		if cells_numeric and cells.size() >= 2:
 			var expected_dir := Rules.direction_between(size, int(cells[cells.size() - 2]), int(cells[cells.size() - 1]))
 			if dir != expected_dir:
 				errors.append("arrow %d dir %d does not match head segment %d" % [arrow_id, dir, expected_dir])
@@ -86,7 +104,14 @@ static func validate(level: Dictionary) -> Dictionary:
 	if not errors.is_empty():
 		return {"ok": false, "errors": errors}
 
+	if not (level["solution"] is Array):
+		errors.append("solution is not an array")
+		return {"ok": false, "errors": errors}
 	var solution: Array = level["solution"]
+	for v in solution:
+		if not _is_number(v):
+			errors.append("solution contains a non-numeric arrow id")
+			return {"ok": false, "errors": errors}
 	if solution.size() != arrows.size():
 		errors.append("solution length %d != arrow count %d" % [solution.size(), arrows.size()])
 		return {"ok": false, "errors": errors}

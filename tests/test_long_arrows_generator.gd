@@ -152,6 +152,30 @@ func test_rejects_bad_levels() -> void:
 	wrong_game["game"] = "cube_arrows"
 	check(not Validator.validate(wrong_game)["ok"], "wrong game id rejected")
 
+	var arrows_not_array: Dictionary = JSON.parse_string(JSON.stringify(base))
+	arrows_not_array["arrows"] = "nope"
+	check(not Validator.validate(arrows_not_array)["ok"], "arrows not an array rejected")
+
+	var arrow_cells_not_array: Dictionary = JSON.parse_string(JSON.stringify(base))
+	((arrow_cells_not_array["arrows"] as Array)[0] as Dictionary)["cells"] = "nope"
+	check(not Validator.validate(arrow_cells_not_array)["ok"], "arrow cells not an array rejected")
+
+	var solution_not_array: Dictionary = JSON.parse_string(JSON.stringify(base))
+	solution_not_array["solution"] = "nope"
+	check(not Validator.validate(solution_not_array)["ok"], "solution not an array rejected")
+
+	var solution_non_numeric: Dictionary = JSON.parse_string(JSON.stringify(base))
+	(solution_non_numeric["solution"] as Array)[0] = [1]
+	check(not Validator.validate(solution_non_numeric)["ok"], "non-numeric solution entry rejected")
+
+	var arrow_cell_non_numeric: Dictionary = JSON.parse_string(JSON.stringify(base))
+	(((arrow_cell_non_numeric["arrows"] as Array)[0] as Dictionary)["cells"] as Array)[0] = "x"
+	check(not Validator.validate(arrow_cell_non_numeric)["ok"], "non-numeric arrow cell rejected")
+
+	var size_not_number: Dictionary = JSON.parse_string(JSON.stringify(base))
+	size_not_number["size"] = "big"
+	check(not Validator.validate(size_not_number)["ok"], "non-numeric size rejected")
+
 	var missing_key: Dictionary = JSON.parse_string(JSON.stringify(base))
 	missing_key.erase("arrows")
 	check(not Validator.validate(missing_key)["ok"], "missing arrows key rejected")
