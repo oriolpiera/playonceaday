@@ -11,8 +11,8 @@ var _checks := 0
 
 func _initialize() -> void:
 	print("== registry ==")
-	check(Registry.ids() == ["bolt_sort", "cube_arrows", "lights_out", "long_arrows", "nonogram", "parking_jam", "pipe_rotate", "pixel_pop", "sand_sort"], "registry ids")
-	check(Registry.has_game("bolt_sort") and Registry.has_game("pipe_rotate") and Registry.has_game("lights_out") and Registry.has_game("pixel_pop") and Registry.has_game("sand_sort") and Registry.has_game("cube_arrows") and Registry.has_game("long_arrows") and Registry.has_game("nonogram") and Registry.has_game("parking_jam"), "has_game true")
+	check(Registry.ids() == ["bolt_sort", "cube_arrows", "lights_out", "long_arrows", "nonogram", "parking_jam", "pipe_rotate", "pixel_pop", "sand_sort", "water_sort"], "registry ids")
+	check(Registry.has_game("bolt_sort") and Registry.has_game("pipe_rotate") and Registry.has_game("lights_out") and Registry.has_game("pixel_pop") and Registry.has_game("sand_sort") and Registry.has_game("cube_arrows") and Registry.has_game("long_arrows") and Registry.has_game("nonogram") and Registry.has_game("parking_jam") and Registry.has_game("water_sort"), "has_game true")
 	check(not Registry.has_game("nope"), "has_game false for unknown")
 	for gid in Registry.ids():
 		check(ResourceLoader.exists(Registry.scene_path(gid)), "scene exists for %s" % gid)
@@ -44,7 +44,7 @@ func _initialize() -> void:
 		prev = gid
 		if i == 0:
 			print("  first scheduled date %s -> %s" % [dt, gid])
-	check(seen.size() == 9, "all nine games appear in the rotation")
+	check(seen.size() == 10, "all ten games appear in the rotation")
 
 	print("== seeds ==")
 	for dt in ["2026-12-28", "2026-12-29", "2027-01-01"]:
@@ -62,6 +62,7 @@ func _initialize() -> void:
 	check(Daily.for_date("long_arrows", "2026-12-28") == 323322781, "long arrows locked seed unchanged")
 	check(Daily.for_date("nonogram", "2026-12-28") == 2000377009, "nonogram locked seed unchanged")
 	check(Daily.for_date("parking_jam", "2026-12-28") == 1618949491, "parking jam locked seed unchanged")
+	check(Daily.for_date("water_sort", "2026-12-28") == 485296186, "water sort locked seed unchanged")
 
 	print("\n%d checks, %d failures" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)

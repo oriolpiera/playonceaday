@@ -1,6 +1,6 @@
-# Play Once a Day — 9 daily puzzle games
+# Play Once a Day — 10 daily puzzle games
 
-Godot 4.8 + GDScript daily puzzle platform prototype. Nine games behind a shared shell
+Godot 4.8 + GDScript daily puzzle platform prototype. Ten games behind a shared shell
 (home hub, schedule, per-game save/streak, practice, overlays, juice, placeholder SFX).
 A hamburger menu (top-right, hub and every game) opens a drawer with the difficulty
 selector: Default (each game's own daily/practice levels) or a global Level 1..6 override
@@ -20,8 +20,9 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
 | Long Arrows | 4 | 3 | 6 faces 4x4, long bent + cross-face arrow paths (~22–28 arrows) |
 | Nonogram | 4 | 3 | 8x8 picture logic / practice 7x7 |
 | Parking Jam | 4 | 3 | 8x8 lot, 12 vehicles (3 buses), 5 cone obstacles |
+| Water Sort | 4 | 3 | 5 colours, capacity 4, 7 bottles (2 empty), 20 liquid units |
 
-- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`, `docs/design/cube-arrows.md`, `docs/design/long-arrows.md`, `docs/design/nonogram.md`, `docs/design/parking-jam.md`
+- Design: `docs/design/bolt-sort-slice.md`, `docs/design/pipe-rotate.md`, `docs/design/lights-out.md`, `docs/design/pixel-pop.md`, `docs/design/sand-sort.md`, `docs/design/cube-arrows.md`, `docs/design/long-arrows.md`, `docs/design/nonogram.md`, `docs/design/parking-jam.md`, `docs/design/water-sort.md`
 - Games:
   - **Bolt Sort** — screw sort with locked colour boxes until a box completes (can get stuck).
   - **Pipe Rotate** — rotate grid tiles to connect water from the source; moves vs par.
@@ -32,7 +33,8 @@ Difficulty defaults are calibrated for 1–3 minute sessions (Level 1–2 remain
   - **Long Arrows** — white cube covered in long, bendable black arrow paths (some wrap across cube edges); rotate, free arrows whose head-to-edge ray is clear, and watch them snake out along their path.
   - **Nonogram** — picture-logic grid with row/column clue chips; tap cycles empty/fill/X, drag paints, solved picture reveals in colour.
   - **Parking Jam** — top-down parking lot of cars and buses; tap a vehicle to drive it out if its lane to the border is clear.
-- Daily mapping: `data/schedule.json` rotates the nine games by date; registry in `core/game_registry.gd`.
+  - **Water Sort** — tap-tap bottle pouring: move contiguous top colour runs into empty or matching bottles, sort every colour, avoid deadlocks.
+- Daily mapping: `data/schedule.json` rotates the ten games by date; registry in `core/game_registry.gd`.
 
 ## Run
 
@@ -55,6 +57,7 @@ godot --headless --path . -s tests/test_cube_generator.gd    # cube: rules, gene
 godot --headless --path . -s tests/test_long_arrows_generator.gd  # long arrows: rules, constructive generator+validator, 180 seeds
 godot --headless --path . -s tests/test_nonogram_generator.gd  # nonogram: pictures, solver, generator+validator, 360 seeds
 godot --headless --path . -s tests/test_parking_jam_generator.gd  # parking jam: rules, constructive generator+validator, 360 seeds
+godot --headless --path . -s tests/test_water_sort_generator.gd   # water sort: rules, reverse-pour generator+validator+solver, 360 seeds
 godot --headless --path . -s tests/test_schedule.gd          # registry, schedule, locked seeds
 
 # scene smoke tests (autoloads + real scenes)
@@ -67,6 +70,7 @@ godot --headless --path . tests/smoke_cube_game.tscn         # cube: daily solut
 godot --headless --path . tests/smoke_long_arrows_game.tscn  # long arrows: daily solution, bent arrow tap, rotation, stuck, practice
 godot --headless --path . tests/smoke_nonogram_game.tscn     # nonogram: daily solution, X cycle, wrong line, menu restart, practice
 godot --headless --path . tests/smoke_parking_jam_game.tscn  # parking jam: daily solution, blocked tap, stuck, practice, menu
+godot --headless --path . tests/smoke_water_sort_game.tscn   # water sort: daily solution, illegal pour, stuck, practice, menu restart
 godot --headless --path . tests/smoke_menu.tscn              # hamburger difficulty menu: drawer, save, resolve, restart plumbing
 ```
 
@@ -118,6 +122,7 @@ games/cube_arrows/    rules (removal), generator, validator, orthographic cube v
 games/long_arrows/    surface geometry, rules (long path rays), constructive generator, validator, white cube view, snake fly view, controller
 games/nonogram/       picture library, clues, solver, generator, validator, cell/clue/board views, controller
 games/parking_jam/    rules (ray-clear exits), constructive generator, validator, top-down lot/view, controller
+games/water_sort/     rules (pour/top run), reverse-pour generator, solver, validator, bottle view, stream view, controller
 scenes/               home.* (hub)
 scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look),
                       ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button
