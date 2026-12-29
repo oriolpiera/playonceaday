@@ -39,6 +39,11 @@ const GAMES := {
 		"scene": "res://games/long_arrows/long_arrows_game.tscn",
 		"practice_difficulty": 3,
 	},
+	"nonogram": {
+		"title": "NONOGRAM",
+		"scene": "res://games/nonogram/nonogram_game.tscn",
+		"practice_difficulty": 3,
+	},
 }
 
 static var _configs: Dictionary = {}
