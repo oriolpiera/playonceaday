@@ -190,13 +190,15 @@ godot --path . --resolution 540x960 tools/capture_preview.tscn -- --game lights_
 
 Full runbook: [`docs/release-android.md`](docs/release-android.md). Short version:
 
+The recommended one-click flow is **Actions → Release → Run workflow** (`.github/workflows/release.yml`): enter the `X.Y.Z` version and it validates it, runs the full test gate, bumps `export_presets.cfg` through a release PR (required by the protected `main` ruleset), merges and tags `vX.Y.Z`, then calls `Android Release` to build the signed APK and publish the GitHub Release. Optional `dry_run` runs only validation and tests.
+
 ```bash
 # local: needs Godot 4.8 export templates + Android SDK (platforms;android-36, build-tools;36.1.0) + JDK 17
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$HOME/.android-keys/playonceaday-release.jks"
 export GODOT_ANDROID_KEYSTORE_RELEASE_USER="playonceaday"
 tools/build_android_release.sh --bump --version-name 1.0.1   # prompts password, verifies signature
 
-# remote: test gate, version bump commit, push main, tag, CI watch, verify
+# local publish alternative (blocked on protected main; use the Release workflow instead)
 tools/publish_release.sh 1.0.1
 
 # manual alternative: push a tag; GitHub Actions attaches the signed APK to the Release
