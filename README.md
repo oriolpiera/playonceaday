@@ -156,7 +156,7 @@ and comments a summary table on PRs.
 ### Dev tools
 
 ```bash
-# dump a generated level as JSON (looks up today's daily board)
+# dump a Bolt Sort level as JSON for the supplied date or seed
 godot --headless --path . -s tools/dump_level.gd -- --date 2026-12-28
 godot --headless --path . -s tools/dump_level.gd -- --seed 42 --difficulty 3
 
