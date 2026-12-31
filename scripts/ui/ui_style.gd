@@ -72,6 +72,39 @@ static func game_button(text: String, image: Texture2D, bg: Color, text_color: C
 	return b
 
 
+static func game_tile(text: String, subtitle: String, image: Texture2D, bg: Color, text_color: Color, font_size: int = 34, art_size: int = 126, min_size: Vector2 = Vector2(375, 236)) -> Button:
+	var b := button("", bg, text_color, font_size)
+	b.custom_minimum_size = min_size
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var col := VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 18.0
+	col.offset_right = -18.0
+	col.offset_top = 14.0
+	col.offset_bottom = -14.0
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 8)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if image != null and art_size > 0:
+		var art := TextureRect.new()
+		art.texture = image
+		art.custom_minimum_size = Vector2(art_size, art_size)
+		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(art)
+	var lbl := label(text, font_size, text_color)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(lbl)
+	if subtitle != "":
+		var sub := label(subtitle, 22, Color(text_color, 0.78))
+		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(sub)
+	b.add_child(col)
+	return b
+
+
 static func label(text: String, size: int, color: Color = TEXT) -> Label:
 	var l := Label.new()
 	l.text = text
