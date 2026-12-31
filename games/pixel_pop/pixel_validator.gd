@@ -22,8 +22,8 @@ static func validate(level: Dictionary) -> Dictionary:
 	var max_ammo := int(cfg["max_ammo"])
 	var expected_queues := maxi(1, int(cfg.get("queue_count", 3)))
 	var n := int(level["size"])
-	if n < 3 or n > 7:
-		errors.append("size out of range (3..7): %d" % n)
+	if n < 3 or n > 25:
+		errors.append("size out of range (3..25): %d" % n)
 		return {"ok": false, "errors": errors}
 	var m := n * n
 	var color_count := int(level["colors"])

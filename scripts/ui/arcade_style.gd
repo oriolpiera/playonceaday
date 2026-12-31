@@ -175,10 +175,21 @@ static func glossy_frame(ci: CanvasItem, rect: Rect2, radius: float = 58.0, draw
 
 
 static func board_track(ci: CanvasItem, rect: Rect2, radius: float) -> void:
-	outline_round_rect(ci, rect, radius, Color(0.04, 0.05, 0.16, 0.85), 24.0, 12)
-	outline_round_rect(ci, rect, radius, Color("#3d4f8c"), 16.0, 12)
-	outline_round_rect(ci, rect, radius, Color("#90a8df"), 6.0, 12)
-	outline_round_rect(ci, rect, radius, Color("#1a2454"), 2.5, 12)
+	# Raised 2.5D rail: thick extruded band with a lit top and deep under-shadow.
+	var shadow_rect := Rect2(rect.position + Vector2(0.0, 22.0), rect.size)
+	outline_round_rect(ci, shadow_rect, radius, Color(0.02, 0.02, 0.10, 0.34), 44.0, 12)
+	# Extruded side wall peeking below the top surface.
+	outline_round_rect(ci, Rect2(rect.position + Vector2(0.0, 16.0), rect.size), radius, Color("#070b22"), 36.0, 12)
+	outline_round_rect(ci, Rect2(rect.position + Vector2(0.0, 10.0), rect.size), radius, Color("#121a44"), 34.0, 12)
+	outline_round_rect(ci, Rect2(rect.position + Vector2(0.0, 5.0), rect.size), radius, Color("#1c2758"), 32.0, 12)
+	# Top face bands: dark outer edge -> mid body -> bright inner rim.
+	outline_round_rect(ci, rect, radius, Color("#2b376e"), 30.0, 12)
+	outline_round_rect(ci, rect, radius, Color("#3d4f8c"), 22.0, 12)
+	outline_round_rect(ci, rect, radius, Color("#667dc0"), 12.0, 12)
+	outline_round_rect(ci, rect, radius, Color("#a9bdf0"), 4.0, 12)
+	outline_round_rect(ci, Rect2(rect.position + Vector2(0.0, -1.0), rect.size), radius, Color(1.0, 1.0, 1.0, 0.16), 2.0, 12)
+	# Recessed inner groove where the board sits.
+	outline_round_rect(ci, rect.grow(-22.0), maxf(radius - 22.0, 10.0), Color(0.02, 0.03, 0.10, 0.35), 8.0, 12)
 
 
 # --- HUD label factories ----------------------------------------------------

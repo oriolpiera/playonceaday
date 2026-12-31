@@ -8,8 +8,10 @@ in, waiting bench capacity creates tension.
 ## 1. Rules (turn-based adaptation)
 
 1. Grid `size x size` of coloured pixel cubes drawn from a hand-made picture in
-   `pixel_pictures.gd` (heart, tulip, house, cat, strawberry, flower, smiley, mushroom, owl,
-   rocket, cake, crown, butterfly). Some cubes are **hard** (`hp = 2`) and need two hits.
+   `pixel_pictures.gd` (low levels use simple patterns: puzzle_4, mandala_4, diamond_4,
+   mandala_5, puzzle_5, star_5, mandala_6, puzzle_6, flower_6, mandala_8, puzzle_8, star_8;
+   higher levels: big_house, sailboat, fox_face, meadow_fox, sprinkle_donut). Some cubes are
+   **hard** (`hp = 2`) and need two hits.
 2. **Exposure (layers)**: a cube can be hit only if it is on the outside of the remaining mass:
    a border cube, or adjacent (4-neighbour) to an empty cell connected to the border through
    empty space. Inner cubes are shielded; removing outer cubes exposes the next layer.
@@ -56,7 +58,7 @@ in, waiting bench capacity creates tension.
 }
 ```
 
-- `cells[i]`: palette index (0 pink, 1 blue, 2 green, 3 yellow, 4 purple) for cell `y*size+x`,
+- `cells[i]`: palette index (0 pink, 1 blue, 2 green, 3 yellow, 4 violet, 5 orange, 6 cyan, 7 white, 8 dark, 9 brown, 10 tan, 11 red) for cell `y*size+x`,
   exactly matching the named `picture` rows.
 - `queues`: ordered shooters per parallel queue. `solution`: `"qN"` = send front of queue N,
   `"bN"` = send bench index N.
@@ -80,14 +82,14 @@ in, waiting bench capacity creates tension.
 
 ## 4. Difficulty
 
-| d | size | colours | hard pixels | pigs (measured) | par (measured) |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 4 | 3 | 0 | 4–11 | 4–11 |
-| 2 | 5 | 4 | 0 | 6–15 | 7–15 |
-| 3 | 5 | 4 | 10% | 7–16 | 8–17 |
-| 4 | 6 | 4 | 20% (daily + practice default) | 10–21 | 11–21 |
-| 5 | 6 | 5 | 30% | 12–23 | 12–24 |
-| 6 | 7 | 5 | 25% | 15–28 | 16–30 |
+| d | size | colours | hard pixels | max ammo | pigs (measured) | par (measured) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4 | 3 | 0 | 20 | 4–11 | 4–11 |
+| 2 | 5 | 4 | 0 | 20 | 4–13 | 4–13 |
+| 3 | 6 | 4 | 10% | 20 | 7–17 | 7–17 |
+| 4 | 8 | 5 | 20% (daily default) | 20 | 9–23 | 9–25 |
+| 5 | 13 | 8 | 15% | 20 | 27–37 | 29–41 |
+| 6 | 25 | 12 | 10% | 20 | 82–89 | 86–99 |
 
 Config: `data/pixel_pop/difficulty.json` (`bench_capacity`, `queue_count`, `max_ammo`, `max_extra`, `bench_extra_chance`).
 

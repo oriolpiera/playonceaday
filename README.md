@@ -110,7 +110,7 @@ Thirteen daily puzzles plus the **Farm Tycoon** tick-driven resource mini-game.
 | Bolt Sort | 30 screws, 10 colours, 5 of 10 boxes open, 10–12 plates |
 | Pipe Rotate | 7x7 (par ~86–122) / practice 6x6 (par ~58–85) |
 | Lights Out | 6x6, par ~12–18 |
-| Pixel Pop | 6x6, 4 colours, 20% hard pixels |
+| Pixel Pop | 8x8, 5 colours, 20% hard pixels (difficulty 6: 25x25, 12 colours) |
 | Sand Sort | 12 buckets (4x3), 48 blocks, 7 columns |
 | Cube Arrows | 6 faces 4x4, 72% filled (~54–75 arrows) |
 | Long Arrows | 6 faces 4x4, long bent + cross-face arrow paths (~22–28 arrows) |

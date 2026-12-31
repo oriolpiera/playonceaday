@@ -7,6 +7,8 @@ const Daily := preload("res://core/daily_seed.gd")
 const ShooterView := preload("res://games/pixel_pop/pixel_shooter_view.gd")
 const BlockView := preload("res://games/pixel_pop/pixel_block_view.gd")
 const BoltView := preload("res://games/pixel_pop/pixel_bolt.gd")
+const TrayView := preload("res://games/pixel_pop/pixel_board_tray.gd")
+const ShadowView := preload("res://games/pixel_pop/pixel_lap_shadow.gd")
 const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
 const Style := preload("res://scripts/ui/arcade_style.gd")
 const Juice := preload("res://scripts/fx/juice.gd")
@@ -169,9 +171,14 @@ func _build_scene() -> void:
 
 
 func _build_board() -> void:
-	cell_size = clampf(GRID_MAX / float(size), 70.0, MAX_CELL)
+	cell_size = clampf(GRID_MAX / float(size), 24.0, MAX_CELL)
 	var grid_px := cell_size * float(size)
 	grid_origin = PLAY_CENTER - Vector2(grid_px, grid_px) * 0.5
+	var tray := TrayView.new()
+	var tray_pad := 28.0
+	tray.setup(Rect2(grid_origin - Vector2(tray_pad, tray_pad), Vector2(grid_px + tray_pad * 2.0, grid_px + tray_pad * 2.0)), 42.0)
+	board_root.add_child(tray)
+	board_root.move_child(tray, 0)
 	var m := size * size
 	cells_colors = PackedInt32Array()
 	cells_hp = PackedInt32Array()
@@ -419,13 +426,22 @@ func _track_point(t: float) -> Vector2:
 	return Vector2(x + w - r - d, y + h)
 
 
-func _track_apply(t: float, node: Node2D, trail: Line2D) -> void:
+func _track_apply(t: float, node: Node2D, trail: Line2D, shadow: Node2D = null) -> void:
 	var p := _track_point(t)
-	node.position = p
+	# Gentle hop + perspective scale sell the 3D roll around the board rail.
+	var height_t := clampf((p.y - TRACK_RECT.position.y) / TRACK_RECT.size.y, 0.0, 1.0)
+	var scale_f := lerpf(0.94, 1.08, height_t)
+	var hop := sin(t * PI) * 10.0
+	node.position = p + Vector2(0.0, -hop)
+	node.scale = Vector2.ONE * scale_f
 	if trail != null:
 		trail.add_point(p)
 		while trail.get_point_count() > 18:
 			trail.remove_point(0)
+	if shadow != null:
+		shadow.position = p + Vector2(6.0, 42.0)
+		shadow.scale = Vector2.ONE * scale_f * (1.0 - 0.10 * hop / 10.0)
+		shadow.modulate.a = 1.0 - 0.28 * hop / 10.0
 
 
 func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2) -> void:
@@ -434,6 +450,12 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 	var hide_idx := bench.size() - 1 if left > 0 else -1
 	_sync_shooters(hide_idx)
 
+	var shadow: Node2D = ShadowView.new()
+	shadow.setup(46.0)
+	shadow.position = from_pos + Vector2(6.0, 42.0)
+	shadow.z_index = 18
+	fx_layer.add_child(shadow)
+
 	var temp: PixelShooterView = ShooterView.new()
 	temp.setup(hex, int(pig["ammo"]), 46.0)
 	temp.position = from_pos
@@ -441,6 +463,7 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 	fx_layer.add_child(temp)
 	var tw := temp.create_tween()
 	tw.tween_property(temp, "position", _track_point(0.0), 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.parallel().tween_property(shadow, "position", _track_point(0.0) + Vector2(6.0, 42.0), 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	await tw.finished
 
 	# Fading motion trail behind the ball while it loops the board.
@@ -458,10 +481,11 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 
 	var hits: Array = res["hits"]
 	var n := hits.size()
-	var lap_time := maxf(0.75, 0.185 * float(n) + 0.25)
+	var lap_time := clampf(0.5 + 0.045 * float(n), 0.6, 1.35)
 	var hit_delay := lap_time * 0.35 / float(maxi(n, 1))
+	var bolt_time := clampf(0.09 - 0.003 * float(n), 0.03, 0.09)
 	var move_tw := temp.create_tween()
-	move_tw.tween_method(_track_apply.bind(temp, trail), 0.0, 1.0, lap_time).set_trans(Tween.TRANS_LINEAR)
+	move_tw.tween_method(_track_apply.bind(temp, trail, shadow), 0.0, 1.0, lap_time).set_trans(Tween.TRANS_LINEAR)
 
 	var remaining := int(pig["ammo"])
 	for h in hits:
@@ -477,7 +501,7 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 		bolt.z_index = 25
 		fx_layer.add_child(bolt)
 		var btw := bolt.create_tween()
-		btw.tween_property(bolt, "position", center, 0.09).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		btw.tween_property(bolt, "position", center, bolt_time).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		await btw.finished
 		bolt.queue_free()
 		var view: PixelBlockView = block_views[cell_idx]
@@ -488,7 +512,6 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 			AudioManager.play("pop")
 			Juice.dust(fx_layer, center, Color(hex).lightened(0.25))
 		_refresh_progress()
-		await get_tree().create_timer(0.03).timeout
 
 	# Let the ball finish its lap around the board.
 	if move_tw.is_running():
@@ -497,6 +520,9 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 	var trail_tw := trail.create_tween()
 	trail_tw.tween_property(trail, "modulate:a", 0.0, 0.16)
 	trail_tw.tween_callback(trail.queue_free)
+	var shadow_tw := shadow.create_tween()
+	shadow_tw.tween_property(shadow, "modulate:a", 0.0, 0.16)
+	shadow_tw.tween_callback(shadow.queue_free)
 
 	if left <= 0:
 		AudioManager.play("pop", 0.75, -6.0)

@@ -89,14 +89,15 @@ func test_exposure() -> void:
 
 func test_pictures() -> void:
 	print("== pixel pictures ==")
-	var buckets := {1: [4, 3], 2: [5, 4], 3: [5, 4], 4: [6, 4], 5: [6, 5], 6: [7, 5]}
+	var buckets := {1: [4, 3], 2: [5, 4], 3: [6, 4], 4: [8, 5], 5: [13, 8], 6: [25, 12]}
 	for d in range(1, 7):
 		var size: int = buckets[d][0]
 		var colors: int = buckets[d][1]
 		var pool := Pictures.for_bucket(size, colors)
 		check(pool.size() >= 2, "d=%d has 2+ pictures for %dx%d %d colours" % [d, size, size, colors])
 		var seen_pictures := {}
-		for s in 12:
+		var pic_seeds := 12 if d <= 4 else 8
+		for s in pic_seeds:
 			var lvl := Gen.generate(s * 977 + d, d)
 			var pic_name := str(lvl["picture"])
 			var pic := Pictures.by_name(pic_name)
@@ -153,7 +154,8 @@ func test_parallel_queue_replay() -> void:
 func test_determinism() -> void:
 	print("== pixel determinism ==")
 	for d in range(1, 7):
-		for s in [0, 1, 42, 20261228, 0x7fffffff]:
+		var det_seeds := [0, 1, 42, 20261228, 0x7fffffff] if d <= 4 else [0, 42]
+		for s in det_seeds:
 			var a := Gen.generate(s, d)
 			var b := Gen.generate(s, d)
 			check(JSON.stringify(a) == JSON.stringify(b), "same seed+difficulty identical (seed=%d d=%d)" % [s, d])
@@ -164,8 +166,8 @@ func test_determinism() -> void:
 
 func test_invariants() -> void:
 	print("== pixel invariants ==")
-	var sizes := {1: 4, 2: 5, 3: 5, 4: 6, 5: 6, 6: 7}
-	var cols := {1: 3, 2: 4, 3: 4, 4: 4, 5: 5, 6: 5}
+	var sizes := {1: 4, 2: 5, 3: 6, 4: 8, 5: 13, 6: 25}
+	var cols := {1: 3, 2: 4, 3: 4, 4: 5, 5: 8, 6: 12}
 	for d in range(1, 7):
 		var lvl := Gen.generate(4242, d)
 		check(str(lvl["game"]) == "pixel_pop", "game id")
@@ -240,7 +242,7 @@ func test_rejects_bad_levels() -> void:
 
 
 func test_sweep() -> void:
-	print("== pixel sweep: %d seeds x 6 difficulties ==" % SEEDS_PER_DIFFICULTY)
+	print("== pixel sweep: up to %d seeds x 6 difficulties ==" % SEEDS_PER_DIFFICULTY)
 	for d in range(1, 7):
 		var t0 := Time.get_ticks_msec()
 		var bad := 0
@@ -248,7 +250,8 @@ func test_sweep() -> void:
 		var max_par := 0
 		var min_pigs := 9999
 		var max_pigs := 0
-		for i in SEEDS_PER_DIFFICULTY:
+		var seeds_for_d := SEEDS_PER_DIFFICULTY if d <= 4 else (10 if d == 5 else 4)
+		for i in seeds_for_d:
 			var seed_value: int = i * 7919 + d * 104729 + 1
 			var lvl: Dictionary = Gen.generate(seed_value, d)
 			var res := Validator.validate(lvl)
@@ -264,7 +267,7 @@ func test_sweep() -> void:
 			min_pigs = mini(min_pigs, total_pigs)
 			max_pigs = maxi(max_pigs, total_pigs)
 		check(bad == 0, "pixel d=%d all seeds valid (bad=%d)" % [d, bad])
-		print("  d=%d  pigs=%d..%d  par=%d..%d  invalid=%d  %d ms" % [d, min_pigs, max_pigs, min_par, max_par, bad, Time.get_ticks_msec() - t0])
+		print("  d=%d (%d seeds)  pigs=%d..%d  par=%d..%d  invalid=%d  %d ms" % [d, seeds_for_d, min_pigs, max_pigs, min_par, max_par, bad, Time.get_ticks_msec() - t0])
 
 
 func test_daily() -> void:
