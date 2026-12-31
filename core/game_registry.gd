@@ -8,6 +8,7 @@ const GAMES := {
 		"title": "BOLT SORT",
 		"scene": "res://games/bolt_sort/bolt_sort_game.tscn",
 		"practice_difficulty": 5,
+		"image": "res://assets/game_cards/bolt_sort.png",
 	},
 	"pipe_rotate": {
 		"title": "PIPE ROTATE",
@@ -110,6 +111,13 @@ static func get_game(game_id: String) -> Dictionary:
 
 static func scene_path(game_id: String) -> String:
 	return str(GAMES.get(game_id, {}).get("scene", ""))
+
+
+static func image_path(game_id: String) -> String:
+	var path := str(GAMES.get(game_id, {}).get("image", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return ""
+	return path
 
 
 static func title(game_id: String) -> String:
