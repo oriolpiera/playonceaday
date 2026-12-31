@@ -170,7 +170,10 @@ base64 -w0 ~/.android-keys/playonceaday-release.jks | pbcopy   # or paste into t
 ### Trigger a release
 
 ```bash
-# tag v1.0.0 triggers the workflow; version/name = 1.0.0, version/code = committed preset value
+# First bump and commit export_presets.cfg (version/name + version/code greater than
+# every previously shipped APK code), e.g. via the Release workflow's release PR.
+# The tag triggers the workflow; version/name = committed/overridden name,
+# version/code = committed preset value.
 git tag v1.0.0
 git push origin v1.0.0
 ```

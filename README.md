@@ -201,7 +201,8 @@ tools/build_android_release.sh --bump --version-name 1.0.1   # prompts password,
 # local publish alternative (blocked on protected main; use the Release workflow instead)
 tools/publish_release.sh 1.0.1
 
-# manual alternative: push a tag; GitHub Actions attaches the signed APK to the Release
+# manual alternative: bump+commit export_presets.cfg (version/name + version/code above
+# the last shipped APK code) in a PR first, then push a tag; CI attaches the signed APK
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
