@@ -55,45 +55,62 @@ func _set_flash(v: float) -> void:
 
 
 func _draw() -> void:
-	var half := cell_size * 0.5 - 3.0
-	var radius := cell_size * 0.20
-	var rect := Rect2(-half, -half, half * 2.0, half * 2.0)
+	# Face-on 2.5D relief tile: the glossy top face stays aligned to the grid,
+	# while an extruded side wall below gives it thickness without skewing
+	# the pixel picture.
+	var gap := clampf(cell_size * 0.03, 1.6, 3.2)
+	var face_size := cell_size - gap
+	var half := face_size * 0.5
+	var extrude := minf(cell_size * 0.05, gap * 0.85)
+	var radius := face_size * 0.11
+	var rect := Rect2(-half, -half, face_size, face_size)
 	var body := color
 	if not exposed:
-		body = color.darkened(0.12)
+		body = color.darkened(0.14).lerp(DIM_TINT, 0.10)
 	body = body.lerp(Color.WHITE, clampf(_flash, 0.0, 1.0) * 0.65)
 
-	# Drop shadow.
-	Draw.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, cell_size * 0.055), rect.size), radius, Color(0.02, 0.03, 0.12, 0.42), Color(0.02, 0.03, 0.12, 0.28))
-	# Dark outline.
-	Draw.gradient_round_rect(self, rect, radius, body.darkened(0.64), body.darkened(0.64))
-	# Glossy gradient face.
-	var inset := maxf(2.0, cell_size * 0.045)
+	# Subtle ground shadow below the tile.
+	Draw.gradient_round_rect(self, Rect2(rect.position + Vector2(0.0, extrude + cell_size * 0.022), rect.size), radius, Color(0.02, 0.02, 0.12, 0.30), Color(0.02, 0.02, 0.12, 0.12), 8)
+	# Extruded side wall: dark silhouette with a tinted body wall inside.
+	var wall := Rect2(rect.position + Vector2(0.0, extrude), rect.size)
+	Draw.gradient_round_rect(self, wall, radius, Draw.OUTLINE, Draw.OUTLINE_DEEP, 8)
+	var wall_inset := maxf(1.0, cell_size * 0.010)
+	var wall_inner := wall.grow(-wall_inset)
+	Draw.gradient_round_rect(self, wall_inner, maxf(radius - wall_inset, 4.0), body.darkened(0.16), body.darkened(0.48), 8)
+	# Dark outline + glossy top face.
+	Draw.gradient_round_rect(self, rect, radius, Draw.OUTLINE, Draw.OUTLINE_DEEP, 8)
+	var inset := maxf(1.2, cell_size * 0.015)
 	var inner := rect.grow(-inset)
 	var r_inner := maxf(radius - inset, 4.0)
-	Draw.gradient_round_rect(self, inner, r_inner, body.lightened(0.20), body.darkened(0.20))
+	Draw.gradient_round_rect(self, inner, r_inner, body.lightened(0.20), body.darkened(0.16), 8)
 	# Inner bevel rim.
-	var bevel_inset := maxf(2.0, cell_size * 0.055)
+	var bevel_inset := maxf(1.0, cell_size * 0.020)
 	var bevel := inner.grow(-bevel_inset)
 	if bevel.size.x > 4.0:
-		var alpha := 0.22 if exposed else 0.07
-		Draw.outline_round_rect(self, bevel, maxf(r_inner - bevel_inset, 3.0), Color(1, 1, 1, alpha), maxf(1.5, cell_size * 0.018))
+		var alpha := 0.20 if exposed else 0.06
+		Draw.outline_round_rect(self, bevel, maxf(r_inner - bevel_inset, 3.0), Color(1, 1, 1, alpha), maxf(1.0, cell_size * 0.012))
 	if exposed:
-		# Top gloss capsule + specular dot.
-		var gw := inner.size.x * 0.56
-		var gh := inner.size.y * 0.16
+		# Top gloss capsule + specular dot + edge glint.
+		var gw := inner.size.x * 0.54
+		var gh := inner.size.y * 0.13
 		var gx := inner.position.x + (inner.size.x - gw) * 0.5
 		var gy := inner.position.y + inner.size.y * 0.10
-		Draw.gradient_round_rect(self, Rect2(gx, gy, gw, gh), gh * 0.5, Color(1, 1, 1, 0.38), Color(1, 1, 1, 0.08))
-		draw_circle(Vector2(inner.position.x + inner.size.x * 0.18, inner.position.y + inner.size.y * 0.18), cell_size * 0.05, Color(1, 1, 1, 0.56))
+		Draw.gradient_round_rect(self, Rect2(gx, gy, gw, gh), gh * 0.5, Color(1, 1, 1, 0.30), Color(1, 1, 1, 0.05))
+		draw_circle(Vector2(inner.position.x + inner.size.x * 0.18, inner.position.y + inner.size.y * 0.18), cell_size * 0.04, Color(1, 1, 1, 0.48))
+		draw_line(
+			Vector2(inner.position.x + inner.size.x * 0.30, inner.position.y + inner.size.y * 0.055),
+			Vector2(inner.position.x + inner.size.x * 0.70, inner.position.y + inner.size.y * 0.055),
+			Color(1, 1, 1, 0.28), maxf(1.0, cell_size * 0.010), true
+		)
 	else:
-		draw_circle(Vector2(inner.position.x + inner.size.x * 0.20, inner.position.y + inner.size.y * 0.20), cell_size * 0.045, Color(1, 1, 1, 0.10))
+		draw_circle(Vector2(inner.position.x + inner.size.x * 0.20, inner.position.y + inner.size.y * 0.20), cell_size * 0.035, Color(1, 1, 1, 0.08))
 
 	if hp > 1:
 		var font := ThemeDB.fallback_font
-		var fs := int(cell_size * 0.36)
+		var fs := int(clampf(cell_size * 0.34, 9.0, 56.0))
 		var text := str(hp)
 		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		var pos := Vector2(-ts.x * 0.5, ts.y * 0.30)
-		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Color(0.05, 0.07, 0.20, 0.85))
+		var outline := int(clampf(cell_size * 0.06, 2.0, 8.0))
+		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0.05, 0.07, 0.20, 0.85))
 		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.96))
