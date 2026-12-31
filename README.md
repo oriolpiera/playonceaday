@@ -47,6 +47,20 @@ locally, a shared scoring overlay, and a little juice on every tap.
 Grab the signed APK from the **[Latest Release](https://github.com/oriolpiera/playonceaday/releases/latest)**
 and install it on an Android device (arm64). Releases are built by GitHub Actions on every `v*` tag.
 
+### Obtainium (automatic updates)
+
+[Obtainium](https://obtainium.imranr.dev/) is an open-source Android app that tracks GitHub Releases and installs updates for you, so you do not have to download every APK by hand.
+
+<p align="center">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.oriolpiera.playonceaday%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Foriolpiera%2Fplayonceaday%22%2C%22author%22%3A%22oriolpiera%22%2C%22name%22%3A%22Play%20Once%20a%20Day%22%7D"><img src="assets/badges/get-it-on-obtainium.png" alt="Get it on Obtainium" width="161"></a>
+</p>
+
+- **One-time setup:** tap the badge above (it opens Obtainium's Add App dialog), or open Obtainium and add the repo URL `https://github.com/oriolpiera/playonceaday` under **Add App**.
+- **Automatic updates:** Obtainium checks the GitHub Releases for new tags, notifies you, and installs the new APK over the existing app.
+- **Saves stay intact:** every release is signed with the same key and ships a higher `version/code`, just like a store update.
+- **Download size:** Obtainium still downloads the full APK asset from each release (it automates the check, download and install; it does not patch parts of the APK).
+- If Obtainium is not installed yet, the badge redirect page offers a way to get it.
+
 ### From source (desktop)
 
 Requires **[Godot 4.8](https://godotengine.org)** (GL Compatibility renderer).
@@ -191,6 +205,8 @@ git tag v1.0.0 && git push origin v1.0.0
 
 CI secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`.
 
+Releases are Obtainium-compatible automatically: each `v*` tag publishes one APK asset on GitHub Releases with the same package, same signing key and an increasing `version/code`, so Obtainium can offer in-place updates. No extra workflow step is needed.
+
 ### Repository layout
 
 ```
@@ -219,6 +235,8 @@ docs/design/          one design note per game
 tests/                headless + scene smoke suites
 tools/                dump_level, capture_preview, build_android_release.sh, publish_release.sh
 assets/screenshots/   README preview screenshots
+assets/logo/          app icon + Android adaptive launcher assets
+assets/badges/        Obtainium badge
 export_presets.cfg    Android export preset (no secrets)
 .github/workflows/    tests.yml, android-release.yml (signed APK + GitHub Release)
 ```
