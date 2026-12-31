@@ -27,7 +27,7 @@ hub, one daily puzzle per day, practice mode for every game, streaks and best ti
 locally, a shared scoring overlay, and a little juice on every tap.
 
 - **One daily puzzle:** a schedule rotates all fourteen games by date, and each `(game, date)`
-  pair derives the same board on every device.
+  pair derives the same seed on every device (and the same board at the same difficulty).
 - **Practice anything:** jump into any game from the hub at your own pace.
 - **Your pace:** a hamburger menu in the hub and every game switches between each game's
   default difficulty and a global Level 1–6 override, persisted in `progress.json`.
@@ -58,7 +58,7 @@ godot --path .            # open the hub, play today's daily or pick any practic
 - `data/schedule.json` rotates the fourteen games by date.
 - The registry lives in `core/game_registry.gd`.
 - `core/daily_seed.gd` hashes `game_id:YYYY-MM-DD` into a deterministic seed, so everyone
-  gets the same puzzle for a given game and date.
+  gets the same puzzle for a given game, date and difficulty.
 - Progress, streaks, best times and the difficulty setting are stored in `progress.json`.
 
 ---
@@ -71,7 +71,7 @@ Thirteen daily puzzles plus the **Farm Tycoon** tick-driven resource mini-game.
 |---|---|---:|---:|
 | [Bolt Sort](docs/design/bolt-sort-slice.md) | Unscrew plates and sort screws into colour boxes; a wrong box can lock and leave you stuck. | 6 | 5 |
 | [Pipe Rotate](docs/design/pipe-rotate.md) | Rotate tiles to connect water from the source to every outlet; beat the par move count. | 4 | 3 |
-| [Lights Out](docs/design/lights-out.md) | Tap a light to toggle its cross; turn everything off in the exact par number of moves. | 4 | 4 |
+| [Lights Out](docs/design/lights-out.md) | Tap a light to toggle its cross; turn everything off and aim for par. | 4 | 4 |
 | [Pixel Pop](docs/design/pixel-pop.md) | Peel pixel-art layers with three shooter queues and a bench; clear hard pixels to reveal the picture. | 4 | 4 |
 | [Sand Sort](docs/design/sand-sort.md) | Send buckets onto a five-slot conveyor to collect layered sand art; unlocked buckets can clog the belt. | 4 | 4 |
 | [Cube Arrows](docs/design/cube-arrows.md) | Rotate a 3D cube and tap arrows that can slide out of their face without hitting another arrow. | 4 | 3 |
