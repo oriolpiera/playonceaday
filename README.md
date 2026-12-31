@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/icon.png" alt="Play Once a Day icon" width="140">
+</p>
+
 <h1 align="center">Play Once a Day</h1>
 
 <p align="center">
