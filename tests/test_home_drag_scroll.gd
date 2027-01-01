@@ -43,6 +43,8 @@ func _run() -> void:
 	root.add_child(blocker)
 	var blocked := [false]
 	scroll.blocked_check = func() -> bool: return blocked[0]
+	var external_blocked := [false]
+	scroll.pointer_blocked = func(pos: Vector2) -> bool: return external_blocked[0] and pos.x > 32.0
 
 	await process_frame
 	await process_frame
@@ -77,6 +79,19 @@ func _run() -> void:
 	await _touch_drag(Vector2(32, 50), Vector2(32, 20))
 	check(scroll.scroll_vertical == before, "blocked drag does not scroll")
 	check(presses[0] == 3, "blocked drag does not press the tile")
+
+	# A pointer over an external control above the scroll area must not scroll.
+	blocked[0] = false
+	external_blocked[0] = true
+	blocker.visible = true
+	before = scroll.scroll_vertical
+	await _touch_drag(Vector2(50, 50), Vector2(50, 20))
+	check(scroll.scroll_vertical == before, "external pointer drag does not scroll")
+	check(presses[0] == 3, "external pointer drag does not press the tile")
+	external_blocked[0] = false
+	blocker.visible = false
+	await _touch_tap(Vector2(50, 50))
+	check(presses[0] == 4, "tap works again after external pointer drag")
 
 	print("\n%d checks, %d failures" % [_checks, _failures])
 	get_root().remove_child(root)

@@ -26,6 +26,7 @@ var _confirm_message: Label
 var _confirm_ok_btn: Button
 var _confirm_cancel_btn: Button
 var _confirm_callback: Callable = Callable()
+var _toggle_btn: Button
 
 
 func setup(p_game_id: String, p_mode: String, on_changed: Callable = Callable()) -> void:
@@ -44,11 +45,11 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var btn: Button = MenuBtn.new()
-	btn.setup_icon()
-	btn.position = Vector2(SCREEN.x - 28.0 - 92.0, 36.0)
-	btn.pressed.connect(open_drawer)
-	add_child(btn)
+	_toggle_btn = MenuBtn.new()
+	_toggle_btn.setup_icon()
+	_toggle_btn.position = Vector2(SCREEN.x - 28.0 - 92.0, 36.0)
+	_toggle_btn.pressed.connect(open_drawer)
+	add_child(_toggle_btn)
 
 	_overlay = Control.new()
 	_overlay.position = Vector2.ZERO
@@ -432,6 +433,12 @@ func close_drawer() -> void:
 
 func is_open() -> bool:
 	return _open
+
+
+func owns_point(pos: Vector2) -> bool:
+	if _open or is_confirm_open():
+		return true
+	return _toggle_btn != null and is_instance_valid(_toggle_btn) and _toggle_btn.visible and _toggle_btn.get_global_rect().has_point(pos)
 
 
 func _on_overlay_input(event: InputEvent) -> void:

@@ -9,6 +9,10 @@ const DRAG_THRESHOLD := 12.0
 ## Optional Callable returning true when another overlay owns input.
 var blocked_check: Callable = Callable()
 
+## Optional Callable(pos: Vector2) -> bool returning true when an external
+## control (e.g. a CanvasLayer button above this scroll area) owns the point.
+var pointer_blocked: Callable = Callable()
+
 var _candidate := false
 var _dragging := false
 var _touch_pointer := -1
@@ -71,6 +75,8 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 
 func _accepts_pointer(pos: Vector2) -> bool:
 	if not get_global_rect().has_point(pos):
+		return false
+	if pointer_blocked.is_valid() and bool(pointer_blocked.call(pos)):
 		return false
 	var scrollbar := get_v_scroll_bar()
 	if scrollbar.visible and scrollbar.get_global_rect().has_point(pos):

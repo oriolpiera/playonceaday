@@ -28,6 +28,10 @@ func _is_screen_blocked() -> bool:
 	return _menu != null and (_menu.is_open() or _menu.is_confirm_open())
 
 
+func _is_pointer_blocked(pos: Vector2) -> bool:
+	return _menu != null and bool(_menu.call("owns_point", pos))
+
+
 func _on_difficulty_changed(_level: int) -> void:
 	_build()
 
@@ -68,6 +72,7 @@ func _build() -> void:
 	# Scrollable so the hub keeps working as more games are added.
 	_scroll = DragScrollContainer.new()
 	_scroll.blocked_check = _is_screen_blocked
+	_scroll.pointer_blocked = _is_pointer_blocked
 	add_child(_scroll)
 	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
