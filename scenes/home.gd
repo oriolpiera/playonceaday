@@ -13,6 +13,7 @@ const OUTLINE := Color("#14204d")
 
 var _menu: CanvasLayer
 var difficulty_label: Label
+var _scroll: DragScrollContainer
 
 
 func _ready() -> void:
@@ -21,6 +22,10 @@ func _ready() -> void:
 	_menu = Menu.new()
 	_menu.setup("", "", _on_difficulty_changed)
 	add_child(_menu)
+
+
+func _is_screen_blocked() -> bool:
+	return _menu != null and (_menu.is_open() or _menu.is_confirm_open())
 
 
 func _on_difficulty_changed(_level: int) -> void:
@@ -40,13 +45,13 @@ func _outlined(l: Label, outline_size: int, color: Color = OUTLINE) -> Label:
 	return l
 
 
-func _game_button(text: String, game_id: String, bg: Color, text_color: Color, font_size: int, art_size: int = 72, min_height: int = 112) -> Button:
+func _daily_tile(text: String, game_id: String, font_size: int = 46) -> Button:
 	var path := Registry.image_path(game_id)
 	if path != "":
 		var tex := load(path) as Texture2D
 		if tex != null:
-			return Ui.game_button(text, tex, bg, text_color, font_size, art_size, min_height)
-	return Ui.button(text, bg, text_color, font_size)
+			return Ui.game_tile(text, "", tex, Ui.SECONDARY, Color("#ffffff"), font_size, 0, Vector2(780, 236), Color("#ffd45e"), 6)
+	return Ui.button(text, Ui.ACCENT, OUTLINE, font_size)
 
 
 func _build() -> void:
@@ -61,15 +66,17 @@ func _build() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	# Scrollable so the hub keeps working as more games are added.
-	var scroll := ScrollContainer.new()
-	add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll = DragScrollContainer.new()
+	_scroll.blocked_check = _is_screen_blocked
+	add_child(_scroll)
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.scroll_deadzone = int(DragScrollContainer.DRAG_THRESHOLD)
 
 	var center := CenterContainer.new()
 	center.custom_minimum_size = Vector2(1080, 1920)
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
+	_scroll.add_child(center)
 
 	var card := PanelContainer.new()
 	var csb := StyleBoxFlat.new()
@@ -127,11 +134,11 @@ func _build() -> void:
 	if done_today:
 		var res := SaveManager.get_daily_result(today_game, today)
 		v.add_child(Ui.label("Today cleared in %s" % Ui.format_time(int(res.get("time_ms", 0))), 38, Ui.ACCENT))
-		var replay := _game_button("REPLAY DAILY", today_game, Ui.ACCENT, OUTLINE, 44, 180, 220)
+		var replay := _daily_tile("REPLAY DAILY", today_game, 50)
 		replay.pressed.connect(_on_daily.bind(today_game))
 		v.add_child(replay)
 	else:
-		var play := _game_button("PLAY DAILY", today_game, Ui.ACCENT, OUTLINE, 46, 180, 220)
+		var play := _daily_tile("PLAY DAILY", today_game, 54)
 		play.pressed.connect(_on_daily.bind(today_game))
 		v.add_child(play)
 
@@ -155,9 +162,9 @@ func _build() -> void:
 			subtitle = "Best: %s" % Ui.format_time(best_ms)
 		var tile: Button
 		if tex != null:
-			tile = Ui.game_tile(Registry.title(game_id), subtitle, tex, Ui.SECONDARY, Color("#ffffff"), 32, 126)
+			tile = Ui.game_tile(Registry.title(game_id), subtitle, tex, Ui.SECONDARY, Color("#ffffff"), 38, 126)
 		else:
-			tile = Ui.game_tile(Registry.title(game_id), subtitle, null, Ui.SECONDARY, Color("#ffffff"), 34, 0)
+			tile = Ui.game_tile(Registry.title(game_id), subtitle, null, Ui.SECONDARY, Color("#ffffff"), 40, 0)
 		tile.pressed.connect(_on_practice.bind(game_id))
 		grid.add_child(tile)
 
