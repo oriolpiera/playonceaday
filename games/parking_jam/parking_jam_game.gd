@@ -14,7 +14,7 @@ const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
 const Menu := preload("res://scripts/ui/hamburger_menu.gd")
 const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
-const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
+const Backdrop := preload("res://games/parking_jam/parking_backdrop.gd")
 const Style := preload("res://scripts/ui/arcade_style.gd")
 
 const GAME_ID := "parking_jam"
