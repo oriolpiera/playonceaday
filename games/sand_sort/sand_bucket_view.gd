@@ -22,6 +22,8 @@ var locked := false
 var bucket_size := 120.0
 var _sprite: Texture2D
 var _shaking := false
+var _fill_display := 0.0
+var _fill_tween: Tween
 
 
 func setup(hex: String, cap: int, size: float, is_locked: bool) -> void:
@@ -29,6 +31,7 @@ func setup(hex: String, cap: int, size: float, is_locked: bool) -> void:
 	color = Color(hex)
 	capacity = cap
 	collected = 0
+	_fill_display = 0.0
 	locked = is_locked
 	bucket_size = size
 	_sprite = _sprite_for(color_hex)
@@ -47,7 +50,27 @@ static func _sprite_for(hex: String) -> Texture2D:
 
 
 func set_collected(v: int) -> void:
-	collected = v
+	collected = clampi(v, 0, capacity)
+	_fill_display = float(collected)
+	queue_redraw()
+
+
+func animate_collected(target: int, duration: float, delay: float = 0.0) -> void:
+	target = clampi(target, 0, capacity)
+	if _fill_tween != null and _fill_tween.is_valid():
+		_fill_tween.kill()
+	if duration <= 0.0 or target == collected:
+		set_collected(target)
+		return
+	_fill_tween = create_tween()
+	if delay > 0.0:
+		_fill_tween.tween_interval(delay)
+	_fill_tween.tween_method(_set_fill_display, float(collected), float(target), duration)
+
+
+func _set_fill_display(v: float) -> void:
+	_fill_display = v
+	collected = clampi(int(round(v)), 0, capacity)
 	queue_redraw()
 
 
@@ -85,7 +108,7 @@ func _draw_sprite() -> void:
 	if locked:
 		tint = Color(0.52, 0.58, 0.78, 0.92)
 	else:
-		var frac := clampf(float(collected) / float(maxi(capacity, 1)), 0.0, 1.0)
+		var frac := clampf(_fill_display / float(maxi(capacity, 1)), 0.0, 1.0)
 		tint = Color(0.78, 0.80, 0.88, 1.0).lerp(Color(1, 1, 1, 1), 0.35 + 0.65 * frac)
 	draw_texture_rect(_sprite, rect, false, tint)
 
@@ -122,8 +145,8 @@ func _draw_vector() -> void:
 	Style.gradient_polygon(self, inner, body_top, body_bottom)
 
 	# Sand fill gauge inside the bucket.
-	if not locked and collected > 0:
-		var frac := clampf(float(collected) / float(capacity), 0.0, 1.0)
+	if not locked and _fill_display > 0.0:
+		var frac := clampf(_fill_display / float(capacity), 0.0, 1.0)
 		var yfill := inner_bot - frac * (inner_bot - inner_top)
 		var half_at_fill := lerpf(inner_bot_w * 0.5, inner_top_w * 0.5, (yfill - inner_top) / (inner_bot - inner_top))
 		var fill_poly := PackedVector2Array([
