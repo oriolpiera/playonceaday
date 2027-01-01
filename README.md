@@ -119,7 +119,7 @@ Thirteen daily puzzles plus the **Farm Tycoon** tick-driven resource mini-game.
 | Water Sort | 5 colours, capacity 4, 7 bottles (2 empty), 20 liquid units |
 | Block Jam | 8x8, 8 blocks, 5 colours, 4 walls |
 | Goods Sort | 6 shelves x 5 slots, 27 goods (9 triples), 5 kinds, 3 shuffle moves |
-| Sushi Skewers | 5 skewer rows, 10 orders (~50 pieces), 5 ingredients, 3 active customers, belt capacity 5 |
+| Sushi Skewers | 5 skewer rows, 10 single-kind orders (~50 pieces), 5 ingredients, 3 active customers, belt capacity 10 |
 | Farm Tycoon | goal 1700 coins, 7→11 chickens, 2 coop upgrades, ref ~104 s |
 
 </details>

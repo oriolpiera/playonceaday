@@ -120,8 +120,8 @@ static func _customer_texture(p_id: int) -> Texture2D:
 
 func _compute_metrics() -> void:
 	var w := card_size.x
-	avatar_r = clampf(w * 0.105, 22.0, 32.0)
-	grid_top = avatar_r * 2.0 + 22.0
+	avatar_r = clampf(w * 0.23, 44.0, 68.0)
+	grid_top = avatar_r * 1.55 + 8.0
 
 
 func _clear_icons() -> void:
@@ -155,7 +155,7 @@ func _build_icons() -> void:
 	var gap := 6.0
 	var cell_w := (tray.size.x - pad * 2.0 - gap * float(cols - 1)) / float(cols)
 	var cell_h := (tray.size.y - pad * 2.0 - gap * float(rows - 1)) / float(rows)
-	var cell := minf(minf(cell_w, cell_h), 98.0)
+	var cell := minf(minf(cell_w, cell_h), 132.0)
 	var icon_size := cell * 0.90
 	var grid_h := cell * float(rows) + gap * float(rows - 1)
 	var start_y := tray.position.y + (tray.size.y - grid_h) * 0.5 + cell * 0.5
@@ -215,9 +215,9 @@ func _draw() -> void:
 		Style.outline_round_rect(self, Rect2(-8.0, -8.0, w + 16.0, h + 16.0), r + 8.0, Color(1.0, 0.72, 0.24, 0.35), 9.0, 8)
 		Style.outline_round_rect(self, Rect2(-3.0, -3.0, w + 6.0, h + 6.0), r + 3.0, Color("#ffc24a"), 5.0, 8)
 
-	# Customer avatar.
-	var cx := w * 0.5
-	var cy := avatar_r + 10.0
+	# Customer avatar: big circle half-overlapping the card's top-left corner.
+	var cx := avatar_r * 0.55
+	var cy := avatar_r * 0.55
 	var skin := Color(SKIN_COLORS[posmod(order_id, SKIN_COLORS.size())])
 	var hair := Color(HAIR_COLORS[posmod(order_id * 3 + 1, HAIR_COLORS.size())])
 	var shirt := Color(SHIRTS[posmod(order_id * 5 + 2, SHIRTS.size())])
@@ -258,4 +258,4 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var total := recipe.size()
 	var txt := "%d/%d" % [mini(progress, total), total]
-	draw_string(font, Vector2(w - 76.0, 30.0), txt, HORIZONTAL_ALIGNMENT_RIGHT, 64.0, 18, Color("#7a4a2b"))
+	draw_string(font, Vector2(w - 78.0, 33.0), txt, HORIZONTAL_ALIGNMENT_RIGHT, 64.0, 19, Color("#7a4a2b"))

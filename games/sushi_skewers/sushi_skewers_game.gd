@@ -24,23 +24,23 @@ const Style := preload("res://scripts/ui/arcade_style.gd")
 const GAME_ID := "sushi_skewers"
 const BOARD := Vector2(1080.0, 1920.0)
 
-const ORDER_Y := 258.0
-const ORDER_H := 264.0
+const ORDER_Y := 272.0
+const ORDER_H := 252.0
 const ORDER_AREA_X := 72.0
 const ORDER_AREA_W := 936.0
-const ORDER_GAP := 16.0
+const ORDER_GAP := 28.0
 const ORDER_MAX_W := 340.0
 const TABLE_CENTER := Vector2(540.0, 758.0)
 const TABLE_OUTER_R := 226.0
 const TABLE_INNER_R := 128.0
 const TABLE_RING_R := 178.0
-const BELT_PIECE_SIZE := 90.0
+const BELT_PIECE_SIZE := 88.0
 const SKEWER_AREA_TOP := 1000.0
 const SKEWER_AREA_H := 790.0
 const SKEWER_AREA_X := 50.0
 const SKEWER_AREA_W := 980.0
 const SKEWER_GAP := 14.0
-const SKEWER_BASE_Y := 1730.0
+const SKEWER_BASE_Y := 1650.0
 const STACK_SPAN := 680.0
 const SKEWER_CAPACITY := 5
 
@@ -139,7 +139,7 @@ func _prepare_level() -> void:
 	skewer_count = (level["skewers"] as Array).size()
 	ingredient_kinds = int(level.get("ingredient_kinds", 5))
 	active_customers = int(level.get("active_customers", 3))
-	belt_capacity = int(level.get("belt_capacity", 5))
+	belt_capacity = int(level.get("belt_capacity", 10))
 	order_count = (level["orders"] as Array).size()
 	skewers_logic = Rules.clone_skewers(level["skewers"])
 	orders_logic = Rules.clone_orders(level["orders"])
@@ -276,6 +276,7 @@ func _build_board() -> void:
 		orders_layer.add_child(view)
 		order_views.append(view)
 	belt_piece_views = []
+	_refresh_refill_indicators()
 	_sync_order_slots(progress, false)
 
 
@@ -288,12 +289,13 @@ func _process(_delta: float) -> void:
 
 
 func _update_belt_piece_positions() -> void:
-	for i in belt_piece_views.size():
+	var total := belt_piece_views.size()
+	for i in total:
 		var v = belt_piece_views[i]
 		if v == null or not is_instance_valid(v):
 			continue
 		if bool(v.get("riding_belt")):
-			(v as Node2D).position = belt_slot_center(i)
+			(v as Node2D).position = belt_slot_center(total - 1 - i)
 
 
 func _skewer_stick_top(skewer_idx: int, visible_count: int) -> float:
@@ -375,8 +377,15 @@ func belt_slot_center(slot: int) -> Vector2:
 		var local: Vector2 = belt_view.call("slot_local_center", slot)
 		return TABLE_CENTER + local
 	var slots := maxi(1, belt_capacity)
-	var angle := -PI * 0.5 + TAU * float(posmod(slot, slots)) / float(slots)
+	var angle := PI * 0.5 + TAU * float(posmod(slot, slots)) / float(slots)
 	return TABLE_CENTER + Vector2(cos(angle), sin(angle)) * TABLE_RING_R
+
+
+func order_exit_point(slot: int) -> Vector2:
+	if order_card_rects.is_empty():
+		return TABLE_CENTER + Vector2(0.0, -TABLE_RING_R)
+	var rect: Rect2 = order_card_rects[clampi(slot, 0, order_card_rects.size() - 1)]
+	return Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + rect.size.y + 6.0)
 
 
 # --- input -------------------------------------------------------------------
@@ -451,6 +460,15 @@ func _refresh_highlights() -> void:
 				v.set_glow(j == views.size() - 1 and needed.has(Rules.top_kind(skewers_logic, i)))
 
 
+func _refresh_refill_indicators() -> void:
+	for i in skewer_views.size():
+		var views_count := (piece_views[i] as Array).size() if i < piece_views.size() else 0
+		var total_left := (skewers_logic[i] as Array).size() if i < skewers_logic.size() else 0
+		var deeper := maxi(0, total_left - views_count)
+		var refills := int(ceil(float(deeper) / float(maxi(1, SKEWER_CAPACITY))))
+		(skewer_views[i] as Node).call("set_refills", refills)
+
+
 func _refresh_progress() -> void:
 	served_count = Rules.served_pieces(orders_logic, progress)
 	orders_served = Rules.orders_served(orders_logic, progress)
@@ -466,11 +484,17 @@ func _try_pick(skewer_idx: int) -> bool:
 	if busy or finished or stuck:
 		return false
 	if not Rules.can_pick(skewers_logic, belt_logic, belt_capacity, skewer_idx):
-		AudioManager.play("invalid")
-		if skewer_idx >= 0 and skewer_idx < skewer_views.size():
-			(skewer_views[skewer_idx] as Node2D).call("shake")
+		var stack: Array = skewers_logic[skewer_idx] if skewer_idx >= 0 and skewer_idx < skewers_logic.size() else []
+		if not stack.is_empty():
+			# Belt is full: do not place anything, only show a very subtle pulse.
+			if belt_view != null and is_instance_valid(belt_view):
+				belt_view.call("denied_feedback")
+			AudioManager.play("invalid", 1.14, -14.0)
+		else:
+			AudioManager.play("invalid")
+			if skewer_idx >= 0 and skewer_idx < skewer_views.size():
+				(skewer_views[skewer_idx] as Node2D).call("shake")
 		return false
-	var old_belt_size := belt_logic.size()
 	var pre_progress: Array = progress.duplicate()
 	var result := Rules.apply_pick(
 		skewers_logic, belt_logic, orders_logic, progress,
@@ -484,36 +508,50 @@ func _try_pick(skewer_idx: int) -> bool:
 	if skewer_idx >= 0 and skewer_idx < skewer_views.size():
 		(skewer_views[skewer_idx] as Node2D).call("bounce")
 	busy = true
-	_animate_pick(skewer_idx, moved_view, old_belt_size, result, pre_progress)
+	_animate_pick(skewer_idx, moved_view, result, pre_progress)
 	return true
 
 
 func _animate_pick(
 	skewer_idx: int,
 	moved_view: Node2D,
-	old_belt_size: int,
 	result: Dictionary,
 	pre_progress: Array
 ) -> void:
 	var kind := int(result["kind"])
 	AudioManager.play("click", 1.06 + 0.03 * float(kind), -6.0)
 	var anim_belt: Array = belt_piece_views.duplicate()
+	var old_total := anim_belt.size()
 	anim_belt.append(moved_view)
 	moved_view.set("riding_belt", false)
 
-	# 1. Move the picked piece to its belt slot.
+	# 1. Always enter the belt at the fixed bottom point (slot 0); older pieces
+	# slide one slot further around the ring to make room.
+	for i in old_total:
+		var older = anim_belt[i]
+		if older == null or not is_instance_valid(older):
+			continue
+		older.set("riding_belt", false)
+		older.z_index = 0
+		var shifted_target := belt_slot_center(old_total - i)
+		var shift_tw: Tween = (older as Node2D).create_tween()
+		shift_tw.tween_property(older, "position", shifted_target, 0.10).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		shift_tw.tween_callback(func() -> void:
+			if is_instance_valid(older):
+				older.set("riding_belt", true)
+		)
 	var start_pos: Vector2 = moved_view.position
-	var slot_index := clampi(old_belt_size, 0, maxi(0, belt_capacity - 1))
-	var belt_pos := belt_slot_center(slot_index)
+	var belt_pos := belt_slot_center(0)
 	moved_view.z_index = 20
 	moved_view.scale = Vector2(1.08, 1.08)
 	await _arc_tween(moved_view, start_pos, belt_pos, 88.0, 0.12)
-	moved_view.position = belt_slot_center(slot_index)
+	moved_view.position = belt_pos
 	moved_view.scale = Vector2.ONE
 	moved_view.z_index = 0
 	moved_view.set("riding_belt", true)
 
-	# 2. Deliver events in order, sliding belt pieces into customer cards.
+	# 2. Deliver events in order; each piece leaves through the fixed point
+	# directly under the requester's card before hopping into the tray cell.
 	var display_progress: Array = pre_progress.duplicate()
 	var events: Array = result["events"]
 	for ev in events:
@@ -536,9 +574,15 @@ func _animate_pick(
 			(target_view as Node2D).call("set_highlighted", false)
 			target = (target_view as Node2D).position + (target_view as Node2D).call("cell_center_local", piece_index)
 		var from_pos: Vector2 = flying.position
+		var exit_pos := order_exit_point(_order_slot_for(oid))
 		flying.z_index = 30
 		AudioManager.play("send", 1.05 + 0.04 * float(ev_kind), -6.0)
-		await _arc_tween(flying, from_pos, target, -70.0, 0.09)
+		if from_pos.distance_to(exit_pos) > 1.0:
+			var to_exit: Tween = flying.create_tween()
+			to_exit.tween_property(flying, "position", exit_pos, 0.055).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			await to_exit.finished
+			from_pos = exit_pos
+		await _arc_tween(flying, from_pos, target, -54.0, 0.085)
 		display_progress[oid] = piece_index + 1
 		Juice.dust(fx_layer, target, Color(Gen.PALETTE[posmod(ev_kind, Gen.PALETTE.size())]))
 		AudioManager.play("pop", 1.0 + 0.05 * float(piece_index), -5.0)
@@ -559,14 +603,15 @@ func _animate_pick(
 		else:
 			await get_tree().process_frame
 
-	# 3. Compact remaining belt piece views into slots.
+	# 3. Compact remaining belt piece views toward the bottom entry point.
 	belt_piece_views = anim_belt
-	for i in belt_piece_views.size():
+	var final_total := belt_piece_views.size()
+	for i in final_total:
 		var v = belt_piece_views[i]
 		if v != null and is_instance_valid(v):
 			v.set("riding_belt", false)
 			v.z_index = 0
-			var target_pos := belt_slot_center(i)
+			var target_pos := belt_slot_center(final_total - 1 - i)
 			if (v as Node2D).position.distance_to(target_pos) > 1.0:
 				var tw: Tween = (v as Node2D).create_tween()
 				tw.tween_property(v, "position", target_pos, 0.08).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
@@ -578,6 +623,7 @@ func _animate_pick(
 				v.set("riding_belt", true)
 	# 4. Restock a fresh skewer when the current one is emptied.
 	await _ensure_column_supply(skewer_idx)
+	_refresh_refill_indicators()
 	_sync_order_slots(progress, true)
 	await get_tree().create_timer(0.08).timeout
 	for v in belt_piece_views:
@@ -604,6 +650,14 @@ func _order_view_for(order_id: int) -> Node:
 		if view != null and view.has_order() and view.order_id == order_id:
 			return view
 	return null
+
+
+func _order_slot_for(order_id: int) -> int:
+	for i in order_views.size():
+		var view = order_views[i]
+		if view != null and view.has_order() and view.order_id == order_id:
+			return i
+	return 0
 
 
 func _check_end() -> void:

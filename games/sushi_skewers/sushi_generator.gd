@@ -2,8 +2,7 @@ class_name SushiGenerator
 extends RefCounted
 ## Pure, deterministic generator for Sushi Skewers.
 ##
-## 1. Random customer recipes (orders) using every ingredient kind, sorted by
-##    kind so repeated pieces are grouped into counts (2 rice + 1 shrimp).
+## 1. Random customer orders, one ingredient kind per customer (e.g. 4 salmon).
 ## 2. Random pick sequence simulation: repeatedly choose a remaining piece to
 ##    place on the belt, run the serving closure, and reject picks that would
 ##    jam the belt (belt reaches capacity with orders left). A pick of the next
@@ -121,73 +120,18 @@ static func _build(rng: RandomNumberGenerator, params: Dictionary, seed: int) ->
 
 static func _gen_orders(rng: RandomNumberGenerator, order_count: int, kinds: int, min_len: int, max_len: int) -> Array:
 	var orders: Array = []
-	for _i in order_count:
+	var kind_bag: Array[int] = []
+	for k in kinds:
+		kind_bag.append(k)
+	_shuffle(kind_bag, rng)
+	for i in order_count:
+		var kind := int(kind_bag[i]) if i < kinds else rng.randi_range(0, kinds - 1)
 		var length := rng.randi_range(min_len, max_len)
 		var recipe: Array = []
-		var first_kind := rng.randi_range(0, kinds - 1)
-		var two_kinds := length >= 2 and rng.randf() < 0.6
-		if two_kinds:
-			var second_kind := rng.randi_range(0, kinds - 2)
-			if second_kind >= first_kind:
-				second_kind += 1
-			var first_count := rng.randi_range(1, length - 1)
-			for _j in first_count:
-				recipe.append(first_kind)
-			for _j in length - first_count:
-				recipe.append(second_kind)
-		else:
-			for _j in length:
-				recipe.append(first_kind)
-		recipe.sort()
+		for _j in length:
+			recipe.append(kind)
 		orders.append(recipe)
-
-	var counts: Array[int] = []
-	for _k in kinds:
-		counts.append(0)
-	for recipe in orders:
-		for kind_v in recipe:
-			counts[int(kind_v)] += 1
-
-	# Guarantee every ingredient kind appears while keeping each order to 1-2 kinds.
-	for missing in kinds:
-		if counts[missing] > 0:
-			continue
-		var candidates: Array = []
-		for oid in order_count:
-			var recipe: Array = orders[oid]
-			var local: Dictionary = {}
-			for kind_v in recipe:
-				var kind := int(kind_v)
-				local[kind] = int(local.get(kind, 0)) + 1
-			if local.size() >= 2:
-				for kind_v in local.keys():
-					var donor := int(kind_v)
-					if counts[donor] > int(local[donor]):
-						candidates.append({"order": oid, "kind": donor, "single": false})
-			elif recipe.size() >= 2:
-				candidates.append({"order": oid, "kind": int(recipe[0]), "single": true})
-		if candidates.is_empty():
-			return []
-		var pick: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
-		var target: Array = orders[int(pick["order"])]
-		var donor_kind := int(pick["kind"])
-		if bool(pick["single"]):
-			# Replace one piece in a single-kind order: it becomes a 2-kind order.
-			for i in target.size():
-				if int(target[i]) == donor_kind:
-					target[i] = missing
-					break
-		else:
-			# Replace the whole donor kind in a 2-kind order: it becomes 2 kinds.
-			for i in target.size():
-				if int(target[i]) == donor_kind:
-					target[i] = missing
-		target.sort()
-		for k in kinds:
-			counts[k] = 0
-		for recipe in orders:
-			for kind_v in recipe:
-				counts[int(kind_v)] += 1
+	_shuffle(orders, rng)
 	return orders
 
 

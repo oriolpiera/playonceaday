@@ -13,15 +13,20 @@ pick sequence that is verified by replaying its solution.
    ingredient kind `0 .. ingredient_kinds-1` (rice, salmon, tuna, egg, avocado, shrimp).
    A physical skewer shows at most `SKEWER_CAPACITY = 5` big pieces at a time; when its
    chunk is emptied while the column still has pieces, a fresh skewer is restocked
-   automatically (the controller hides the deeper pieces until that refill).
-2. **Belt**: the belt is an ordered list of pieces with a hard capacity `belt_capacity`.
-   Tapping a non-empty skewer moves its top piece onto the end of the belt. A pick is
-   rejected if the belt is already full or the skewer is empty (invalid shake, no state
-   change).
-3. **Customers / orders**: `orders` is a queue of recipes. Each customer wants one or
-   two ingredient kinds with grouped quantities, sorted by kind, so an order reads like
-   "2 rice + 1 shrimp" and the card shows one big icon per kind with its required
-   quantity. The first `active_customers` unserved orders are visible.
+   automatically (the controller hides the deeper pieces until that refill). Each column
+   shows a small `xN` refill badge with the number of skewers still waiting to be loaded.
+2. **Belt**: the belt is an ordered list of pieces with a hard capacity `belt_capacity`
+   (10 on every difficulty). Tapping a non-empty skewer moves its top piece onto the
+   bottom fixed entry point of the belt (slot 0); older pieces slide one slot further
+   around the ring. Pieces sit in fixed slots (no rotating plates). A pick is rejected if
+   the belt is already full or the skewer is empty; a full-belt rejection leaves state
+   unchanged and only pulses the entry point subtly.
+3. **Customers / orders**: `orders` is a queue of recipes. Each customer asks for a
+   single ingredient kind, e.g. "4 salmon", and the card shows one big icon with the
+   remaining quantity plus the customer's circular face avatar larger and straddling the
+   card's top-left corner. The first `active_customers` unserved orders are visible.
+   When a piece is served it always leaves through a fixed point directly under the
+   requesting customer's card before hopping into the tray cell.
 4. **Serving closure** (`SushiRules.resolve_closure`): after every pick, repeat: scan the
    active orders in queue order; for the first order whose next required ingredient is on
    the belt, take the earliest matching piece from the belt and advance that order. Stop
@@ -46,21 +51,21 @@ No timer, no move limit; elapsed time is tracked for win overlay/streak/practice
   "skewer_count": 5,
   "ingredient_kinds": 5,
   "active_customers": 3,
-  "belt_capacity": 5,
+  "belt_capacity": 10,
   "order_count": 10,
   "min_recipe": 4,
   "max_recipe": 6,
   "total_pieces": 50,
-  "skewers": [[2, 0, ...], ...],
-  "orders": [[0, 0, 5], ...],
+  "skewers": [[2, 2, ...], ...],
+  "orders": [[5, 5, 5], ...],
   "solution": [3, 0, 4, ...]
 }
 ```
 
 - `skewers[i]`: ingredient kinds from bottom to top; top (last) is pickable. Deeper than
   five pieces, the column refills with another skewer chunk during play.
-- `orders[i]`: recipe sorted by ingredient kind, so equal kinds are contiguous and the
-  order view can group them into count badges (e.g. `[0, 0, 5]` = 2 rice + 1 shrimp).
+- `orders[i]`: single-kind recipe (all entries identical, e.g. `[5, 5, 5]` = 3 shrimp),
+  so each customer shows one ingredient icon and its count badge.
 - `total_pieces`: `sum(order lengths) == sum(skewer lengths)`.
 - `solution`: ordered skewer indices (one per piece). Replaying picks serves all orders
   without ever jamming the belt.
@@ -72,9 +77,8 @@ No timer, no move limit; elapsed time is tracked for win overlay/streak/practice
 `games/sushi_skewers/sushi_generator.gd`:
 
 1. Generate random customer recipes covering every ingredient kind; each recipe picks
-   one or two kinds and splits its length between them as counts, then sorts by kind so
-   repeated pieces are grouped (2 rice + 1 shrimp). Missing kinds are injected into an
-   order without exceeding two kinds per order.
+   exactly one kind and repeats it for its full length. A shuffled kind bag guarantees
+   every kind appears in at least one order before extra orders pick random kinds.
 2. Build a complete pick sequence by simulation: at each step pick a remaining piece kind
    at random, place it on the belt, run the serving closure, and reject candidates that
    would leave the belt full while orders remain. The next-needed piece of the front active
@@ -90,12 +94,12 @@ Difficulty table `data/sushi_skewers/difficulty.json` (daily default 4, practice
 
 | d | kinds | active | belt cap | orders | recipe len | approx pieces |
 |---:|---:|---:|---:|---:|---|---:|
-| 1 | 3 | 2 | 3 | 4 | 2–3 | ~10 |
-| 2 | 4 | 2 | 4 | 6 | 2–4 | ~18 |
-| 3 | 4 | 3 | 4 | 8 | 3–5 | ~32 |
-| 4 | 5 | 3 | 5 | 10 | 4–6 | ~50 |
-| 5 | 5 | 3 | 5 | 11 | 4–6 | ~55 |
-| 6 | 6 | 4 | 5 | 12 | 5–7 | ~72 |
+| 1 | 3 | 2 | 10 | 4 | 2–3 | ~10 |
+| 2 | 4 | 2 | 10 | 6 | 2–4 | ~18 |
+| 3 | 4 | 3 | 10 | 8 | 3–5 | ~32 |
+| 4 | 5 | 3 | 10 | 10 | 4–6 | ~50 |
+| 5 | 5 | 3 | 10 | 11 | 4–6 | ~55 |
+| 6 | 6 | 4 | 10 | 12 | 5–7 | ~72 |
 
 ## 4. Presentation & juice
 
@@ -104,22 +108,26 @@ Difficulty table `data/sushi_skewers/difficulty.json` (daily default 4, practice
   local ComfyUI Flux.2 Klein + BiRefNet alpha, plus a vector-drawn fallback, with
   glow/next/selected states.
 - `sushi_skewer_view.gd`: bamboo skewer stick, pointed tip, wooden base, selection glow,
-  shake on invalid tap, bounce on pick.
-- `sushi_order_view.gd`: cream paper customer card with portrait avatar (generated
-  ComfyUI customer sprites under `assets/sushi_skewers/customers/`, vector fallback),
-  dark lacquer recipe tray with one large grouped icon per ingredient plus quantity badge,
-  served groups dimmed, next group highlighted and enlarged.
-- `sushi_belt_view.gd`: warm lacquered-wood conveyor table with glossy rim, slowly rotating
-  charcoal porcelain plates with bronze rims and red motifs (0.18 rad/s) and slats, rotating
-  plate pads around the ring (one per belt slot) and a cartoon chef sprite centerpiece
-  (`assets/sushi_skewers/chef.png`, vector fallback); placed pieces ride the rotating slots.
+  shake on invalid tap, bounce on pick, and a bottom refill badge (`xN` + mini skewer
+  icon) showing how many skewers remain to refill for that column.
+- `sushi_order_view.gd`: cream paper customer card with a larger circular face avatar
+  (generated ComfyUI customer sprites under `assets/sushi_skewers/customers/`, vector
+  fallback) straddling the card's top-left corner, dark lacquer recipe tray with one large
+  single-kind icon plus remaining quantity badge, served pieces dimmed, next piece
+  highlighted and enlarged.
+- `sushi_belt_view.gd`: warm lacquered-wood conveyor table with glossy rim, static slats,
+  no plates (pieces sit directly on the belt rings), fixed slots with slot 0 at the bottom
+  entry point, subtle entry pulse on a denied full-belt placement, and a cartoon chef
+  sprite centerpiece (`assets/sushi_skewers/chef.png`, vector fallback).
 - `sushi_backdrop.gd`: sushi-bar theme with hinoki wood planks, lacquer-red/gold frame,
   wooden skewer wells, seigaiha waves, sakura petals and matching HUD pills.
 - `sushi_skewers_game.gd`: 1080x1920 layout, active customer cards above the round table,
   title/mode/time/progress/hint HUD and shared hamburger menu. Big pieces (~136 px) restock
   in fresh skewers of at most 5; progress reads `Served x/y - Orders a/b - Belt c/d`.
-- Juice: pick arc from skewer to belt, served pieces arc into customer cards with dust and
-  rising pops, order-complete bounce/chime, full-belt stuck overlay, win confetti/fanfare.
+- Juice: pick arc from skewer to the fixed bottom belt point (older pieces slide around
+  the ring), served pieces travel to their customer's fixed exit point just below the card
+  then arc into the tray cell with dust and rising pops, order-complete bounce/chime,
+  full-belt stuck overlay, win confetti/fanfare.
   Audio reuses existing placeholder SFX (`click`, `send`, `pop`, `box_full`, `invalid`, `win`).
 
 ## 5. Files & verification
@@ -134,11 +142,14 @@ Difficulty table `data/sushi_skewers/difficulty.json` (daily default 4, practice
   customer portraits live in `assets/sushi_skewers/`.
 - `tests/test_sushi_skewers_generator.gd`: config/registry defaults, rules, greedy closure
   (earliest belt match, active window shift, repeated kinds), picks/stuck/illegal no-ops,
-  determinism, schema and multiset invariants, validator negatives (including jammed
-  solution), 360-seed sweep (60 per difficulty), 50-date daily sweep.
+  determinism, single-kind order/schema/multiset invariants, validator negatives (mixed
+  orders, including jammed solution), 360-seed sweep (60 per difficulty), 50-date daily
+  sweep.
 - `tests/smoke_sushi_skewers_game.tscn`: daily solution playthrough to win + save/streak,
-  tap serving, invalid picks, belt buffering and auto-serve cascade, full-belt stuck
-  overlay, practice run/best, hamburger difficulty menu restart plumbing.
+  single-kind orders, refill indicators, fixed bottom-entry belt slots, fixed customer
+  exit points, tap serving, invalid picks, full-belt subtle denial pulse, belt buffering
+  and auto-serve cascade, stuck overlay, practice run/best, hamburger difficulty menu
+  restart plumbing.
 - Locked seed: `sushi_skewers` 2026-12-28 -> `87333951`.
 
 ## 6. Out of scope

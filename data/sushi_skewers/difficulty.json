@@ -2,11 +2,11 @@
   "max_difficulty": 6,
   "daily_difficulty": 4,
   "difficulties": [
-    { "level": 1, "skewer_count": 5, "ingredient_kinds": 3, "active_customers": 2, "belt_capacity": 3, "order_count": 4, "min_recipe": 2, "max_recipe": 3 },
-    { "level": 2, "skewer_count": 5, "ingredient_kinds": 4, "active_customers": 2, "belt_capacity": 4, "order_count": 6, "min_recipe": 2, "max_recipe": 4 },
-    { "level": 3, "skewer_count": 5, "ingredient_kinds": 4, "active_customers": 3, "belt_capacity": 4, "order_count": 8, "min_recipe": 3, "max_recipe": 5 },
-    { "level": 4, "skewer_count": 5, "ingredient_kinds": 5, "active_customers": 3, "belt_capacity": 5, "order_count": 10, "min_recipe": 4, "max_recipe": 6 },
-    { "level": 5, "skewer_count": 5, "ingredient_kinds": 5, "active_customers": 3, "belt_capacity": 5, "order_count": 11, "min_recipe": 4, "max_recipe": 6 },
-    { "level": 6, "skewer_count": 5, "ingredient_kinds": 6, "active_customers": 4, "belt_capacity": 5, "order_count": 12, "min_recipe": 5, "max_recipe": 7 }
+    { "level": 1, "skewer_count": 5, "ingredient_kinds": 3, "active_customers": 2, "belt_capacity": 10, "order_count": 4, "min_recipe": 2, "max_recipe": 3 },
+    { "level": 2, "skewer_count": 5, "ingredient_kinds": 4, "active_customers": 2, "belt_capacity": 10, "order_count": 6, "min_recipe": 2, "max_recipe": 4 },
+    { "level": 3, "skewer_count": 5, "ingredient_kinds": 4, "active_customers": 3, "belt_capacity": 10, "order_count": 8, "min_recipe": 3, "max_recipe": 5 },
+    { "level": 4, "skewer_count": 5, "ingredient_kinds": 5, "active_customers": 3, "belt_capacity": 10, "order_count": 10, "min_recipe": 4, "max_recipe": 6 },
+    { "level": 5, "skewer_count": 5, "ingredient_kinds": 5, "active_customers": 3, "belt_capacity": 10, "order_count": 11, "min_recipe": 4, "max_recipe": 6 },
+    { "level": 6, "skewer_count": 5, "ingredient_kinds": 6, "active_customers": 4, "belt_capacity": 10, "order_count": 12, "min_recipe": 5, "max_recipe": 7 }
   ]
 }
