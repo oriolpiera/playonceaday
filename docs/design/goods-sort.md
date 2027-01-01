@@ -86,11 +86,17 @@ Difficulty table `data/goods_sort/difficulty.json` (daily default 4, practice de
 
 ## 4. Presentation & juice
 
-- `goods_shelf_view.gd`: glossy shelf panel with recessed capacity sockets and a bright
-  front plank; selection glow, shake on invalid actions, bounce on triple clears.
-- `goods_item_view.gd`: six vector-drawn colourful goods tiles (apple, lemon, pear,
-  bottle, grapes, candy) with glossy highlights and selection ring.
-- `goods_sort_game.gd`: 1080x1920 layout, shelf boards stacked in the shared glossy
+- `goods_backdrop.gd`: supermarket theme with a ComfyUI-generated aisle/shelves
+  background (`assets/goods_sort/supermarket_bg.png`), cream/teal frame, pale mint tiled
+  wall and matching store-sign HUD pills.
+- `goods_shelf_view.gd`: warm cream wooden shelf unit with recessed capacity sockets,
+  green shelf stripe, tiny price tags and a bright front lip; selection glow, shake on
+  invalid actions, bounce on triple clears.
+- `goods_item_view.gd`: six isometric 3D-rendered product sprites under
+  `assets/goods_sort/` (apple, lemon, pear, bottle, grapes, candy) generated with local
+  ComfyUI Flux.2 Klein + BiRefNet alpha, with the vector tile drawing kept as fallback
+  and a golden selection ring.
+- `goods_sort_game.gd`: 1080x1920 layout, shelf boards stacked in the supermarket
   backdrop, title/mode/time/progress/hint HUD and shared hamburger menu.
 - Juice: pick highlight + click, curved transfer arc, triple pop bounce + particles +
   rising chime (`box_full` pitch climbs per cascade group), stuck overlay, win confetti +
@@ -104,8 +110,9 @@ Difficulty table `data/goods_sort/difficulty.json` (daily default 4, practice de
   `clone_shelves`, `goods_count`, `all_empty`).
 - `goods_solver.gd`: pure DFS solver with canonical state keys and limits.
 - `goods_generator.gd`, `goods_validator.gd`: pure, no scene-tree access.
-- `goods_shelf_view.gd`, `goods_item_view.gd`, `goods_sort_game.gd`,
-  `goods_sort_game.tscn`: views/controller/scene.
+- `goods_shelf_view.gd`, `goods_item_view.gd`, `goods_backdrop.gd`, `goods_sort_game.gd`,
+  `goods_sort_game.tscn`: views/controller/scene; generated product sprites and
+  `supermarket_bg.png` live in `assets/goods_sort/`.
 - `tests/test_goods_sort_generator.gd`: config/registry defaults, rules (triple clear,
   cascade, illegal moves), solver basics + replay, determinism per seed, schema and
   triple-count invariants, validator negatives, solver solution replay, 360-seed sweep
@@ -118,4 +125,4 @@ Difficulty table `data/goods_sort/difficulty.json` (daily default 4, practice de
 ## 6. Out of scope
 
 No timed levels, move limits, boosters/powerups, ads/IAP, or goods variety beyond the six
-readable vector icons.
+readable product kinds.

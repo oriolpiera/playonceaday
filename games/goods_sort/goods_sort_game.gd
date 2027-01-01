@@ -15,7 +15,7 @@ const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
 const Menu := preload("res://scripts/ui/hamburger_menu.gd")
 const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
-const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
+const Backdrop := preload("res://games/goods_sort/goods_backdrop.gd")
 const Style := preload("res://scripts/ui/arcade_style.gd")
 
 const GAME_ID := "goods_sort"
@@ -153,13 +153,27 @@ func _build_scene() -> void:
 	ui_layer.layer = 10
 	add_child(ui_layer)
 
-	ui_layer.add_child(Style.make_title("GOODS SORT"))
-	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
+	var title_label: Label = Style.make_title("GOODS SORT")
+	title_label.add_theme_color_override("font_outline_color", Color("#084237"))
+	title_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.16, 0.13, 0.42))
+	title_label.add_theme_constant_override("shadow_offset_y", 4)
+	ui_layer.add_child(title_label)
+	var mode_label: Label = Style.make_mode("DAILY" if mode == "daily" else "PRACTICE")
+	mode_label.add_theme_color_override("font_color", Color("#0d5d4e"))
+	ui_layer.add_child(mode_label)
 	time_label = Style.make_time("00:00")
+	time_label.add_theme_color_override("font_outline_color", Color("#0b4035"))
+	time_label.add_theme_color_override("font_shadow_color", Color(0.03, 0.18, 0.14, 0.45))
 	ui_layer.add_child(time_label)
 	progress_label = Style.make_progress("")
+	progress_label.add_theme_color_override("font_color", Color("#145c4b"))
+	progress_label.add_theme_color_override("font_outline_color", Color("#fffdf5"))
 	ui_layer.add_child(progress_label)
-	ui_layer.add_child(Style.make_hint("Tap a shelf to pick its front item, then tap a shelf with room"))
+	var hint_label: Label = Style.make_hint("Tap a shelf to pick its front item, then tap a shelf with room")
+	hint_label.add_theme_color_override("font_color", Color("#fffaf0"))
+	hint_label.add_theme_color_override("font_outline_color", Color("#0b4035"))
+	hint_label.add_theme_constant_override("outline_size", 6)
+	ui_layer.add_child(hint_label)
 
 
 func _layout_shelves() -> void:

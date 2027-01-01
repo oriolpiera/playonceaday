@@ -58,43 +58,55 @@ func _draw() -> void:
 	var h := shelf_height
 	var r := minf(34.0, h * 0.26)
 
-	# Shadow under the board.
-	Style.gradient_round_rect(self, Rect2(0.0, 8.0, w, h), r, Color(0.02, 0.02, 0.10, 0.34), Color(0.02, 0.02, 0.10, 0.20), 8)
+	# Shadow under the shelf unit.
+	Style.gradient_round_rect(self, Rect2(0.0, 8.0, w, h), r, Color(0.05, 0.18, 0.14, 0.32), Color(0.05, 0.18, 0.14, 0.18), 8)
 
-	# Glossy back panel.
-	Style.gradient_round_rect(self, Rect2(0.0, 0.0, w, h), r, Color("#27336b"), Color("#141b44"), 8)
-	Style.outline_round_rect(self, Rect2(0.0, 0.0, w, h), r, Style.OUTLINE_DEEP, 5.0, 8)
-	Style.outline_round_rect(self, Rect2(5.0, 5.0, w - 10.0, h - 10.0), maxf(r - 5.0, 8.0), Color("#4b5fa4"), 2.0, 8)
+	# Warm cream wooden shelf back.
+	Style.gradient_round_rect(self, Rect2(0.0, 0.0, w, h), r, Color("#fffbf2"), Color("#eadbc0"), 8)
+	Style.outline_round_rect(self, Rect2(0.0, 0.0, w, h), r, Color("#684a2e"), 5.0, 8)
+	Style.outline_round_rect(self, Rect2(5.0, 5.0, w - 10.0, h - 10.0), maxf(r - 5.0, 8.0), Color(1.0, 1.0, 1.0, 0.68), 2.0, 8)
 
-	# Recessed slot sockets show the shelf capacity.
+	# Recessed shelf compartments show the capacity.
 	var socket_size := item_size * 0.98
 	for c in slot_centers_local:
 		var socket_rect := Rect2(c - Vector2(socket_size, socket_size) * 0.5, Vector2(socket_size, socket_size))
-		Style.gradient_round_rect(self, socket_rect, socket_size * 0.24, Color(0.04, 0.05, 0.16, 0.55), Color(0.04, 0.05, 0.16, 0.32), 6)
-		Style.outline_round_rect(self, socket_rect, socket_size * 0.24, Color(0.55, 0.65, 1.0, 0.11), 2.0, 6)
+		Style.gradient_round_rect(self, socket_rect, socket_size * 0.24, Color("#cdb68e"), Color("#dfcead"), 6)
+		Style.outline_round_rect(self, socket_rect, socket_size * 0.24, Color("#947550"), 2.2, 6)
 		Style.gradient_round_rect(
 			self,
 			Rect2(socket_rect.position.x + socket_size * 0.14, socket_rect.position.y + 4.0, socket_size * 0.72, 6.0),
 			3.0,
-			Color(0.55, 0.65, 1.0, 0.10),
-			Color(0.55, 0.65, 1.0, 0.0),
+			Color(0.35, 0.23, 0.10, 0.16),
+			Color(0.35, 0.23, 0.10, 0.0),
 			4
 		)
 
-	# Bright shelf plank / front lip.
+	# Supermarket shelf lip with green store stripe and little price tags.
 	var lip_rect := Rect2(8.0, h - lip_height - lip_bottom_margin, w - 16.0, lip_height)
-	Style.gradient_round_rect(self, Rect2(lip_rect.position + Vector2(0.0, 5.0), lip_rect.size), lip_height * 0.5, Color(0.02, 0.02, 0.10, 0.36), Color(0.02, 0.02, 0.10, 0.24), 8)
-	Style.gradient_round_rect(self, lip_rect, lip_height * 0.5, Color("#f4f8ff"), Color("#9db2df"), 8)
-	Style.outline_round_rect(self, lip_rect, lip_height * 0.5, Color("#161d47"), 3.5, 8)
+	Style.gradient_round_rect(self, Rect2(lip_rect.position + Vector2(0.0, 5.0), lip_rect.size), lip_height * 0.5, Color(0.05, 0.18, 0.14, 0.32), Color(0.05, 0.18, 0.14, 0.20), 8)
+	Style.gradient_round_rect(self, lip_rect, lip_height * 0.5, Color("#fffdf7"), Color("#e4d6ba"), 8)
+	Style.outline_round_rect(self, lip_rect, lip_height * 0.5, Color("#684a2e"), 3.5, 8)
+	var stripe := Rect2(lip_rect.position.x + 20.0, lip_rect.position.y + lip_height * 0.54, lip_rect.size.x - 40.0, lip_height * 0.26)
+	Style.gradient_round_rect(self, stripe, stripe.size.y * 0.5, Color("#43cda6"), Color("#159379"), 6)
+	var spacing := shelf_width / float(maxi(1, capacity))
+	if slot_centers_local.size() > 1:
+		spacing = absf(slot_centers_local[1].x - slot_centers_local[0].x)
+	var tag_w := clampf(spacing * 0.38, 34.0, 58.0)
+	var tag_h := lip_height * 0.58
+	for c in slot_centers_local:
+		var tag_rect := Rect2(c.x - tag_w * 0.5, lip_rect.position.y + (lip_height - tag_h) * 0.5 - 1.0, tag_w, tag_h)
+		Style.gradient_round_rect(self, tag_rect, tag_h * 0.35, Color("#ffffff"), Color("#f4ecd9"), 6)
+		Style.outline_round_rect(self, tag_rect, tag_h * 0.35, Color("#b39a73"), 1.8, 6)
+		draw_circle(Vector2(tag_rect.position.x + tag_h * 0.45, tag_rect.position.y + tag_h * 0.5), tag_h * 0.16, Color("#2ba889"))
 	Style.gradient_round_rect(
 		self,
-		Rect2(lip_rect.position.x + lip_rect.size.x * 0.08, lip_rect.position.y + 4.0, lip_rect.size.x * 0.84, lip_height * 0.32),
-		lip_height * 0.16,
-		Color(1.0, 1.0, 1.0, 0.75),
-		Color(1.0, 1.0, 1.0, 0.05),
+		Rect2(lip_rect.position.x + lip_rect.size.x * 0.08, lip_rect.position.y + 4.0, lip_rect.size.x * 0.84, lip_height * 0.30),
+		lip_height * 0.15,
+		Color(1.0, 1.0, 1.0, 0.70),
+		Color(1.0, 1.0, 1.0, 0.04),
 		6
 	)
 
 	if selected:
-		Style.outline_round_rect(self, Rect2(-9.0, -9.0, w + 18.0, h + 18.0), r + 9.0, Color(1.0, 0.83, 0.25, 0.32), 10.0, 8)
-		Style.outline_round_rect(self, Rect2(-4.0, -4.0, w + 8.0, h + 8.0), r + 4.0, Color("#ffd45e"), 6.0, 8)
+		Style.outline_round_rect(self, Rect2(-9.0, -9.0, w + 18.0, h + 18.0), r + 9.0, Color(1.0, 0.77, 0.20, 0.32), 10.0, 8)
+		Style.outline_round_rect(self, Rect2(-4.0, -4.0, w + 8.0, h + 8.0), r + 4.0, Color("#ffc93c"), 6.0, 8)

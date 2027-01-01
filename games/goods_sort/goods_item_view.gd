@@ -3,12 +3,29 @@ extends Node2D
 ## Vector-drawn goods item: glossy coloured tile with a distinct product icon.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+const SPRITE_DIR := "res://assets/goods_sort/"
+const SPRITE_NAMES := ["apple", "lemon", "pear", "bottle", "grapes", "candy"]
+
+static var _sprite_cache: Dictionary = {}
 
 var kind := 0
 var color_hex := "#ff5d73"
 var color := Color("#ff5d73")
 var item_size := 120.0
 var selected := false
+var texture: Texture2D = null
+
+
+static func sprite_for(p_kind: int) -> Texture2D:
+	var idx := posmod(p_kind, SPRITE_NAMES.size())
+	if _sprite_cache.has(idx):
+		return _sprite_cache[idx]
+	var tex: Texture2D = null
+	var path: String = SPRITE_DIR + SPRITE_NAMES[idx] + ".png"
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_sprite_cache[idx] = tex
+	return tex
 
 
 func setup(p_kind: int, p_hex: String, p_size: float) -> void:
@@ -16,6 +33,7 @@ func setup(p_kind: int, p_hex: String, p_size: float) -> void:
 	color_hex = p_hex
 	color = Color(p_hex)
 	item_size = p_size
+	texture = sprite_for(kind)
 	queue_redraw()
 
 
@@ -31,11 +49,14 @@ func _draw() -> void:
 	var half := s * 0.5
 
 	# Ground shadow.
-	Style.fill_ellipse(self, Vector2(0.0, half * 0.88), Vector2(half * 0.68, half * 0.16), Color(0.02, 0.02, 0.10, 0.30))
+	Style.fill_ellipse(self, Vector2(0.0, half * 0.88), Vector2(half * 0.68, half * 0.16), Color(0.05, 0.18, 0.14, 0.26))
 
-	if selected:
-		Style.outline_round_rect(self, Rect2(-half - 8.0, -half - 8.0, s + 16.0, s + 16.0), s * 0.33, Color(1.0, 0.83, 0.25, 0.35), 9.0)
-		Style.outline_round_rect(self, Rect2(-half - 4.0, -half - 4.0, s + 8.0, s + 8.0), s * 0.30, Color("#ffd45e"), 5.0)
+	if texture != null:
+		var draw_size := s * 1.08
+		draw_texture_rect(texture, Rect2(-draw_size * 0.5, -draw_size * 0.5, draw_size, draw_size), false)
+		if selected:
+			_draw_selection(s, half)
+		return
 
 	var rect := Rect2(-half, -half, s, s)
 	# Glossy coloured tile.
@@ -53,6 +74,13 @@ func _draw() -> void:
 	)
 
 	_draw_icon(s)
+	if selected:
+		_draw_selection(s, half)
+
+
+func _draw_selection(s: float, half: float) -> void:
+	Style.outline_round_rect(self, Rect2(-half - 9.0, -half - 9.0, s + 18.0, s + 18.0), s * 0.33, Color(1.0, 0.83, 0.25, 0.30), 10.0)
+	Style.outline_round_rect(self, Rect2(-half - 2.0, -half - 2.0, s + 4.0, s + 4.0), s * 0.31, Color("#ffd45e"), 5.0)
 
 
 func _draw_icon(s: float) -> void:
