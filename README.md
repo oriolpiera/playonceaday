@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/home.png" alt="Play Once a Day hub" width="190">
+  <img src="assets/screenshots/home.png" alt="Play Once a Day hub with a two-column grid of full-bleed game cards" width="190">
   <img src="assets/screenshots/bolt_sort.png" alt="Bolt Sort" width="190">
   <img src="assets/screenshots/pipe_rotate.png" alt="Pipe Rotate" width="190">
   <img src="assets/screenshots/sushi_skewers.png" alt="Sushi Skewers" width="190">
@@ -230,7 +230,7 @@ games/goods_sort/     rules (triples), DFS solver, reverse-deal generator, valid
 games/sushi_skewers/  rules (belt closure), pick-sequence generator, validator, ingredient/skewer/order/belt views, controller
 games/farm/           rules (tick sim), greedy reference policy, generator, validator, scene/chicken/egg/worker views, controller
 scenes/               home.* (hub)
-scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look),
+scripts/ui/           arcade_style, arcade_backdrop, arcade_surface (shared glossy look), drag_scroll_container,
                       ui_style, win_overlay, stuck_overlay, hamburger_menu, menu_button
 scripts/fx/           juice.gd (shared)
 data/                 schedule.json + <game>/difficulty.json for each game

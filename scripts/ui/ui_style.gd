@@ -11,8 +11,11 @@ const SECONDARY := Color("#2b356b")
 const OUTLINE := Color("#12173c")
 const BORDER := Color("#5a6dae")
 
+static var _mask_shader: Shader = null
+static var _bold_font: Font = null
 
-static func button(text: String, bg: Color, text_color: Color = Color("#0e131b"), font_size: int = 40) -> Button:
+
+static func button(text: String, bg: Color, text_color: Color = Color("#0e131b"), font_size: int = 40, frame_color: Color = Color(0.0, 0.0, 0.0, 0.0), frame_width: int = 3) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(560, 112)
@@ -20,7 +23,7 @@ static func button(text: String, bg: Color, text_color: Color = Color("#0e131b")
 	b.add_theme_font_size_override("font_size", font_size)
 	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(key, text_color)
-	var rim := bg.lightened(0.35)
+	var rim := frame_color if frame_color.a > 0.0 else bg.lightened(0.35)
 	for state in ["normal", "hover", "pressed"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = bg
@@ -29,7 +32,7 @@ static func button(text: String, bg: Color, text_color: Color = Color("#0e131b")
 		elif state == "pressed":
 			sb.bg_color = bg.darkened(0.12)
 		sb.border_color = rim
-		sb.set_border_width_all(3)
+		sb.set_border_width_all(frame_width)
 		sb.set_corner_radius_all(32)
 		sb.shadow_color = Color(0.02, 0.02, 0.12, 0.32)
 		sb.shadow_size = 8
@@ -72,37 +75,121 @@ static func game_button(text: String, image: Texture2D, bg: Color, text_color: C
 	return b
 
 
-static func game_tile(text: String, subtitle: String, image: Texture2D, bg: Color, text_color: Color, font_size: int = 34, art_size: int = 126, min_size: Vector2 = Vector2(375, 236)) -> Button:
-	var b := button("", bg, text_color, font_size)
+static func game_tile(text: String, subtitle: String, image: Texture2D, bg: Color, text_color: Color, font_size: int = 34, _art_size: int = 126, min_size: Vector2 = Vector2(375, 236), frame_color: Color = Color(0.0, 0.0, 0.0, 0.0), frame_width: int = 3) -> Button:
+	var b := button("", bg, text_color, font_size, frame_color, frame_width)
 	b.custom_minimum_size = min_size
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var col := VBoxContainer.new()
-	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.offset_left = 18.0
-	col.offset_right = -18.0
-	col.offset_top = 14.0
-	col.offset_bottom = -14.0
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 8)
-	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if image != null and art_size > 0:
+	b.clip_contents = true
+	if image != null:
 		var art := TextureRect.new()
 		art.texture = image
-		art.custom_minimum_size = Vector2(art_size, art_size)
-		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(art)
-	var lbl := label(text, font_size, text_color)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	col.add_child(lbl)
+		art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var inset := float(frame_width)
+		art.offset_left = inset
+		art.offset_top = inset
+		art.offset_right = -inset
+		art.offset_bottom = -inset
+		_apply_rounded_mask(art, 32.0 - inset)
+		b.add_child(art)
+		b.mouse_entered.connect(_set_tile_art_hover.bind(art, true))
+		b.mouse_exited.connect(_set_tile_art_hover.bind(art, false))
+		b.button_down.connect(_set_tile_art_pressed.bind(art, true))
+		b.button_up.connect(_set_tile_art_pressed.bind(art, false))
+	var col := VBoxContainer.new()
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 10.0
+	col.offset_right = -10.0
+	col.offset_top = 10.0
+	col.offset_bottom = -12.0
+	col.alignment = BoxContainer.ALIGNMENT_END if image != null else BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 2)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(soft_outlined_label(text, font_size, text_color))
 	if subtitle != "":
-		var sub := label(subtitle, 22, Color(text_color, 0.78))
-		sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.add_child(sub)
+		col.add_child(soft_outlined_label(subtitle, 23, Color(text_color, 0.94)))
 	b.add_child(col)
 	return b
+
+
+static func _rounded_mask_shader() -> Shader:
+	if _mask_shader == null:
+		_mask_shader = Shader.new()
+		_mask_shader.code = """
+shader_type canvas_item;
+uniform float radius = 29.0;
+uniform vec2 target_size = vec2(375.0, 236.0);
+varying vec2 local_pos;
+void vertex() {
+	local_pos = VERTEX;
+}
+void fragment() {
+	vec2 q = abs(local_pos - target_size * 0.5) - (target_size * 0.5 - vec2(radius));
+	float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+	if (dist > 0.0) {
+		discard;
+	}
+}
+"""
+	return _mask_shader
+
+
+static func _apply_rounded_mask(art: TextureRect, radius: float) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = _rounded_mask_shader()
+	mat.set_shader_parameter("radius", radius)
+	mat.set_shader_parameter("target_size", Vector2(375.0, 236.0))
+	art.material = mat
+	art.resized.connect(func() -> void:
+		mat.set_shader_parameter("target_size", art.size)
+	)
+
+
+static func _set_tile_art_hover(art: TextureRect, hovered: bool) -> void:
+	if art.has_meta("pressed") and bool(art.get_meta("pressed")):
+		return
+	art.modulate = Color(1.08, 1.08, 1.08) if hovered else Color.WHITE
+
+
+static func _set_tile_art_pressed(art: TextureRect, pressed: bool) -> void:
+	art.set_meta("pressed", pressed)
+	art.modulate = Color(0.72, 0.72, 0.80) if pressed else Color.WHITE
+
+
+static func soft_outlined_label(text: String, size: int, color: Color = TEXT) -> Control:
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(0, float(size) * 1.35 + 6.0)
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var font := _bold_overlay_font()
+	var layers := [[18, 0.10], [13, 0.16], [9, 0.25], [6, 0.40], [3, 0.65]]
+	for layer in layers:
+		var halo := label(text, size, Color(0.0, 0.0, 0.0, float(layer[1])))
+		halo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		halo.add_theme_font_override("font", font)
+		halo.add_theme_constant_override("outline_size", int(layer[0]))
+		halo.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, float(layer[1])))
+		halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		holder.add_child(halo)
+	var main := label(text, size, color)
+	main.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main.add_theme_font_override("font", font)
+	main.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(main)
+	return holder
+
+
+static func _bold_overlay_font() -> Font:
+	if _bold_font == null:
+		var variation := FontVariation.new()
+		variation.base_font = ThemeDB.fallback_font
+		variation.variation_embolden = 0.85
+		_bold_font = variation
+	return _bold_font
 
 
 static func label(text: String, size: int, color: Color = TEXT) -> Label:

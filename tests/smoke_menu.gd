@@ -20,6 +20,10 @@ func _ready() -> void:
 
 	var menu = _find_menu(home)
 	check(menu != null, "home has hamburger menu")
+	check(menu.owns_point(Vector2(1006, 82)), "menu owns hamburger button point")
+	check(not menu.owns_point(Vector2(100, 100)), "menu does not own background point")
+	var home_scroll = home.get("_scroll")
+	check(home_scroll != null and home_scroll.pointer_blocked.is_valid(), "home wires pointer blocker into drag scroll")
 	check(home.difficulty_label.text == "Difficulty: Default", "home shows default difficulty (%s)" % home.difficulty_label.text)
 	menu.open_drawer()
 	check(menu.is_open(), "menu opens")
