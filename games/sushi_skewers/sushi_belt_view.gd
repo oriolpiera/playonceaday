@@ -1,11 +1,11 @@
 class_name SushiBeltView
 extends Node2D
-## Circular conveyor table: glossy rim, rotating slats on a ring track,
-## recessed plate pads (one per belt slot) and a cute chef centerpiece.
+## Circular conveyor table: glossy rim, belt slats and a cute chef centerpiece.
+## Sushi pieces sit directly on the belt (no plates); slots are fixed, with
+## slot 0 at the bottom entry point closest to the skewers.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
 const CHEF_SPRITE_PATH := "res://assets/sushi_skewers/chef.png"
-const ROTATION_SPEED := 0.18  # rad/s: a slow, calm conveyor
 
 static var _chef_texture: Texture2D = null
 static var _chef_checked := false
@@ -13,9 +13,9 @@ static var _chef_checked := false
 var outer_r := 218.0
 var inner_r := 132.0
 var ring_r := 175.0
-var capacity := 5
+var capacity := 10
 var piece_size := 76.0
-var _phase := 0.0
+var _deny_time := 0.0
 
 
 static func _chef_sprite() -> Texture2D:
@@ -36,7 +36,7 @@ func setup(p_outer: float, p_inner: float, p_ring: float, p_capacity: int, p_pie
 
 
 func slot_angle(slot: int) -> float:
-	return -PI * 0.5 + _phase + TAU * float(posmod(slot, capacity)) / float(capacity)
+	return PI * 0.5 + TAU * float(posmod(slot, capacity)) / float(capacity)
 
 
 func slot_local_center(slot: int) -> Vector2:
@@ -44,9 +44,15 @@ func slot_local_center(slot: int) -> Vector2:
 	return Vector2(cos(a), sin(a)) * ring_r
 
 
-func _process(delta: float) -> void:
-	_phase = fmod(_phase + delta * ROTATION_SPEED, TAU)
+func denied_feedback() -> void:
+	_deny_time = 1.0
 	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _deny_time > 0.0:
+		_deny_time = maxf(0.0, _deny_time - delta * 3.0)
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -63,29 +69,21 @@ func _draw() -> void:
 	Style.gradient_circle(self, Vector2.ZERO, outer_r - 10.0, Color("#4a2e1e"), Color("#23140c"))
 	draw_arc(Vector2.ZERO, outer_r - 10.0, 0.0, TAU, 96, Color("#140a06"), 4.0, true)
 
-	# Rotating belt slats around the ring.
+	# Belt slats around the ring.
 	var slats := 28
 	for k in slats:
-		var a := _phase + TAU * float(k) / float(slats)
+		var a := TAU * float(k) / float(slats)
 		var dir := Vector2(cos(a), sin(a))
 		var p1 := dir * (inner_r + 10.0)
 		var p2 := dir * (outer_r - 20.0)
 		draw_line(p1, p2, Color(0.96, 0.80, 0.55, 0.22), 4.0, true)
 		draw_line(p1 + Vector2(0.0, 2.0), p2 + Vector2(0.0, 2.0), Color(0.10, 0.05, 0.02, 0.35), 2.0, true)
 
-	# Rotating charcoal-lacquer sushi plates with bronze rims and red motif.
-	var pad_r := piece_size * 0.5 + 3.0
-	for i in capacity:
-		var a := slot_angle(i)
-		var c := slot_local_center(i)
-		draw_circle(c, pad_r, Color(0.09, 0.07, 0.06, 0.78))
-		draw_circle(c, pad_r * 0.86, Color("#3b3431"))
-		draw_arc(c, pad_r * 0.86, 0.0, TAU, 36, Color("#d9a85d"), 2.5, true)
-		draw_circle(c, pad_r * 0.68, Color("#231d1b"))
-		# Glossy highlight and red dot rotate with the plate so motion reads.
-		draw_arc(c, pad_r * 0.62, a - PI * 0.78, a - PI * 0.28, 14, Color(1.0, 0.94, 0.80, 0.32), 3.0, true)
-		draw_circle(c + Vector2(cos(a + 2.35), sin(a + 2.35)) * pad_r * 0.38, pad_r * 0.12, Color(1.0, 0.93, 0.78, 0.20))
-		draw_circle(c + Vector2(cos(a + 0.75), sin(a + 0.75)) * pad_r * 0.70, pad_r * 0.10, Color("#c34a32"))
+	# Very subtle pulse at the bottom entry point when a placement is denied.
+	if _deny_time > 0.0:
+		var entry := slot_local_center(0)
+		var pulse_r := piece_size * 0.55 + (1.0 - _deny_time) * 8.0
+		draw_arc(entry, pulse_r, 0.0, TAU, 40, Color(1.0, 0.78, 0.35, 0.24 * _deny_time), 3.0, true)
 
 	# Inner sushi-bar counter with glossy gold trim.
 	var inner_glow_r := inner_r - 3.0

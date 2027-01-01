@@ -87,13 +87,17 @@ static func validate(level: Dictionary) -> Dictionary:
 		var recipe: Array = recipe_v
 		if recipe.size() < min_recipe or recipe.size() > max_recipe:
 			errors.append("order %d length %d outside %d..%d" % [oid, recipe.size(), min_recipe, max_recipe])
+		var recipe_kinds: Dictionary = {}
 		for kind_v in recipe:
 			var kind := int(kind_v)
+			recipe_kinds[kind] = true
 			if kind < 0 or kind >= kinds:
 				errors.append("order %d has invalid ingredient %d" % [oid, kind])
 				continue
 			order_counts[kind] += 1
 			order_total += 1
+		if recipe_kinds.size() > 1:
+			errors.append("order %d mixes ingredient kinds %s" % [oid, str(recipe_kinds.keys())])
 
 	if order_total <= 0:
 		errors.append("no order pieces")

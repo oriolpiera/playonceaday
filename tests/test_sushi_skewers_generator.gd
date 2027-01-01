@@ -10,12 +10,12 @@ const Daily := preload("res://core/daily_seed.gd")
 
 const SEEDS_PER_DIFFICULTY := 60
 const EXPECTED := {
-	1: {"skewers": 5, "kinds": 3, "active": 2, "belt": 3, "orders": 4, "min": 2, "max": 3},
-	2: {"skewers": 5, "kinds": 4, "active": 2, "belt": 4, "orders": 6, "min": 2, "max": 4},
-	3: {"skewers": 5, "kinds": 4, "active": 3, "belt": 4, "orders": 8, "min": 3, "max": 5},
-	4: {"skewers": 5, "kinds": 5, "active": 3, "belt": 5, "orders": 10, "min": 4, "max": 6},
-	5: {"skewers": 5, "kinds": 5, "active": 3, "belt": 5, "orders": 11, "min": 4, "max": 6},
-	6: {"skewers": 5, "kinds": 6, "active": 4, "belt": 5, "orders": 12, "min": 5, "max": 7},
+	1: {"skewers": 5, "kinds": 3, "active": 2, "belt": 10, "orders": 4, "min": 2, "max": 3},
+	2: {"skewers": 5, "kinds": 4, "active": 2, "belt": 10, "orders": 6, "min": 2, "max": 4},
+	3: {"skewers": 5, "kinds": 4, "active": 3, "belt": 10, "orders": 8, "min": 3, "max": 5},
+	4: {"skewers": 5, "kinds": 5, "active": 3, "belt": 10, "orders": 10, "min": 4, "max": 6},
+	5: {"skewers": 5, "kinds": 5, "active": 3, "belt": 10, "orders": 11, "min": 4, "max": 6},
+	6: {"skewers": 5, "kinds": 6, "active": 4, "belt": 10, "orders": 12, "min": 5, "max": 7},
 }
 
 var _failures := 0
@@ -226,16 +226,19 @@ func test_invariants() -> void:
 		for oid in orders.size():
 			var recipe: Array = orders[oid]
 			check(recipe.size() >= int(e["min"]) and recipe.size() <= int(e["max"]), "d=%d order %d length in range" % [d, oid])
+			var order_kinds: Dictionary = {}
 			for i in recipe.size():
 				var kind := int(recipe[i])
+				order_kinds[kind] = true
 				check(kind >= 0 and kind < int(e["kinds"]), "d=%d order %d valid kind" % [d, oid])
 				if kind >= 0 and kind < int(e["kinds"]):
 					order_counts[kind] += 1
 				order_total += 1
 				if i > 0:
-					check(int(recipe[i - 1]) <= kind, "d=%d order %d grouped by kind" % [d, oid])
+					check(int(recipe[i - 1]) == kind, "d=%d order %d single kind grouped" % [d, oid])
+			check(order_kinds.size() == 1, "d=%d order %d has one kind" % [d, oid])
 			var grouped := Rules.group_recipe(recipe, 0)
-			check(grouped.size() >= 1 and grouped.size() <= 2, "d=%d order %d has 1-2 kinds" % [d, oid])
+			check(grouped.size() == 1, "d=%d order %d groups one kind" % [d, oid])
 			var grouped_total := 0
 			for g_v in grouped:
 				grouped_total += int(g_v["count"])
@@ -315,32 +318,40 @@ func test_rejects_bad_levels() -> void:
 	var empty_skewer: Dictionary = {
 		"version": 1, "game": "sushi_skewers", "seed": 1, "difficulty": 1,
 		"skewer_count": 2, "ingredient_kinds": 2, "active_customers": 1,
-		"belt_capacity": 2, "order_count": 1, "min_recipe": 1, "max_recipe": 3,
-		"total_pieces": 2, "skewers": [[0], []], "orders": [[0, 1]], "solution": [0, 0],
+		"belt_capacity": 2, "order_count": 2, "min_recipe": 1, "max_recipe": 3,
+		"total_pieces": 2, "skewers": [[0], []], "orders": [[0], [1]], "solution": [0, 0],
 	}
 	check(not bool(Validator.validate(empty_skewer)["ok"]), "empty skewer rejected")
 
 	var unserved_kind: Dictionary = {
 		"version": 1, "game": "sushi_skewers", "seed": 1, "difficulty": 1,
 		"skewer_count": 2, "ingredient_kinds": 2, "active_customers": 1,
-		"belt_capacity": 2, "order_count": 1, "min_recipe": 1, "max_recipe": 3,
-		"total_pieces": 2, "skewers": [[0, 0], [0]], "orders": [[0, 1]], "solution": [0, 0],
+		"belt_capacity": 2, "order_count": 2, "min_recipe": 1, "max_recipe": 3,
+		"total_pieces": 3, "skewers": [[0, 0], [0]], "orders": [[0, 0], [1]], "solution": [0, 0, 0],
 	}
 	check(not bool(Validator.validate(unserved_kind)["ok"]), "missing ingredient kind/multiset rejected")
 
-	var valid_tiny: Dictionary = {
+	var mixed_order: Dictionary = {
 		"version": 1, "game": "sushi_skewers", "seed": 1, "difficulty": 1,
 		"skewer_count": 2, "ingredient_kinds": 2, "active_customers": 1,
 		"belt_capacity": 2, "order_count": 1, "min_recipe": 1, "max_recipe": 3,
 		"total_pieces": 2, "skewers": [[1], [0]], "orders": [[0, 1]], "solution": [1, 0],
+	}
+	check(not bool(Validator.validate(mixed_order)["ok"]), "mixed-kind order rejected")
+
+	var valid_tiny: Dictionary = {
+		"version": 1, "game": "sushi_skewers", "seed": 1, "difficulty": 1,
+		"skewer_count": 2, "ingredient_kinds": 2, "active_customers": 2,
+		"belt_capacity": 2, "order_count": 2, "min_recipe": 1, "max_recipe": 3,
+		"total_pieces": 2, "skewers": [[1], [0]], "orders": [[0], [1]], "solution": [1, 0],
 	}
 	check(bool(Validator.validate(valid_tiny)["ok"]), "handcrafted tiny level valid")
 
 	var jam_solution: Dictionary = {
 		"version": 1, "game": "sushi_skewers", "seed": 1, "difficulty": 1,
 		"skewer_count": 3, "ingredient_kinds": 3, "active_customers": 1,
-		"belt_capacity": 2, "order_count": 2, "min_recipe": 1, "max_recipe": 4,
-		"total_pieces": 5, "skewers": [[1], [2], [0, 0, 0]], "orders": [[0, 0, 0], [1, 2]],
+		"belt_capacity": 2, "order_count": 3, "min_recipe": 1, "max_recipe": 4,
+		"total_pieces": 5, "skewers": [[1], [2], [0, 0, 0]], "orders": [[0, 0, 0], [1], [2]],
 		"solution": [0, 1, 2, 2, 2],
 	}
 	check(not bool(Validator.validate(jam_solution)["ok"]), "solution that jams the belt rejected")

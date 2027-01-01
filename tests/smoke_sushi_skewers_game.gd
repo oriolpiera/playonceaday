@@ -48,24 +48,46 @@ func _ready() -> void:
 	check(game.total_pieces == int(game.level["total_pieces"]), "level total pieces matches")
 	check(game.belt_logic.is_empty() and game.belt_piece_views.is_empty(), "belt starts empty")
 	check(game.order_views[0].has_order(), "first customer card shows an order")
+	check(game.order_views[0].avatar_r >= 60.0, "customer avatar is big")
 	check(game.progress_label.text.contains("Served 0/%d" % game.total_pieces), "progress label shows 0 served")
 	for sv in game.piece_views:
 		check((sv as Array).size() > 0, "active skewer chunk not empty")
 		check((sv as Array).size() <= game.SKEWER_CAPACITY, "active skewer chunk limited to capacity")
 		check((sv as Array).size() <= 5, "skewers restock at five big pieces")
-	# Belt slots sit on a circle (round conveyor table).
+	# Orders ask for one ingredient kind per customer.
+	for recipe in game.orders_logic:
+		var kinds_seen := {}
+		for kind_v in recipe:
+			kinds_seen[int(kind_v)] = true
+		check(kinds_seen.size() == 1, "customer order has a single kind")
+	# Per-skewer visual refill indicator.
+	var initial_refills := 0
+	for i in game.skewer_count:
+		var deeper := maxi(0, (game.skewers_logic[i] as Array).size() - (game.piece_views[i] as Array).size())
+		var expected_refills := int(ceil(float(deeper) / float(game.SKEWER_CAPACITY)))
+		check(int(game.skewer_views[i].get("refills")) == expected_refills, "skewer %d refill indicator" % i)
+		initial_refills += expected_refills
+	check(initial_refills > 0, "refill indicators visible on daily board")
+	# Belt slots sit on a fixed circle with slot 0 at the bottom entry point.
 	var seen_slots := {}
 	for i in game.belt_capacity:
 		var slot_center: Vector2 = game.belt_slot_center(i)
 		check(absf(slot_center.distance_to(game.TABLE_CENTER) - game.TABLE_RING_R) < 0.01, "belt slot %d on ring radius" % i)
 		seen_slots[Vector2i(slot_center.round())] = true
 	check(seen_slots.size() == game.belt_capacity, "belt slots are distinct around the circle")
-	# Conveyor plates drift slowly around the ring.
+	var bottom_slot: Vector2 = game.belt_slot_center(0)
+	check(absf(bottom_slot.x - game.TABLE_CENTER.x) < 0.01 and bottom_slot.y > game.TABLE_CENTER.y, "slot 0 is the bottom belt point")
+	check(game.belt_capacity == 10, "daily belt holds ten sushi pieces")
 	var rot_start: Vector2 = game.belt_slot_center(0)
 	await get_tree().create_timer(0.25).timeout
 	var rot_end: Vector2 = game.belt_slot_center(0)
-	check(rot_start.distance_to(rot_end) > 0.5, "belt plates rotate over time")
-	check(absf(rot_end.distance_to(game.TABLE_CENTER) - game.TABLE_RING_R) < 0.01, "rotating belt slot stays on ring")
+	check(rot_start.distance_to(rot_end) < 0.01, "belt slots stay fixed")
+	# Fixed departure point just below the requesting customer card.
+	var card_rect: Rect2 = game.order_card_rects[0]
+	var exit_pt: Vector2 = game.order_exit_point(0)
+	var card_bottom := Vector2(card_rect.position.x + card_rect.size.x * 0.5, card_rect.position.y + card_rect.size.y)
+	check(exit_pt.distance_to(card_bottom) <= 10.0, "sushi exits near the customer card")
+	check(exit_pt == game.order_exit_point(0), "customer exit point is fixed")
 	# Vector fallback path still exposes the quantity badge when a sprite is missing.
 	var fallback_icon = IngredientView.new()
 	fallback_icon.setup(0, 64.0)
@@ -120,9 +142,9 @@ func _ready() -> void:
 	GameSession.difficulty = 1
 	var tiny_level := {
 		"version": 1, "game": "sushi_skewers", "seed": 1, "difficulty": 1,
-		"skewer_count": 2, "ingredient_kinds": 2, "active_customers": 1,
-		"belt_capacity": 2, "order_count": 1, "min_recipe": 1, "max_recipe": 3,
-		"total_pieces": 2, "skewers": [[0], [1]], "orders": [[0, 1]], "solution": [0, 1],
+		"skewer_count": 2, "ingredient_kinds": 2, "active_customers": 2,
+		"belt_capacity": 2, "order_count": 2, "min_recipe": 1, "max_recipe": 3,
+		"total_pieces": 2, "skewers": [[0], [1]], "orders": [[0], [1]], "solution": [0, 1],
 	}
 	var game2: Node = scene.instantiate()
 	game2.level_override = tiny_level
@@ -138,7 +160,7 @@ func _ready() -> void:
 	check(game2.progress[0] == 1, "tapped piece served first order slot")
 	check(game2.served_count == 1, "served counter is 1")
 	check(game2.belt_piece_views.is_empty(), "served piece does not stay on belt")
-	check(game2.order_views[0].progress == 1, "order card progress updated")
+	check(game2.orders_served == 1, "first order completed")
 	check((game2.piece_views[0] as Array).is_empty(), "skewer 0 emptied")
 	check(not game2.finished, "game continues after first piece")
 	# Tap empty skewer -> invalid, no change.
@@ -148,7 +170,7 @@ func _ready() -> void:
 	game2._handle_tap(game2.skewer_top_center(1))
 	await _wait_idle(game2)
 	check(game2.finished, "tiny level finished")
-	check(game2.orders_served == 1, "tiny order served")
+	check(game2.orders_served == 2, "tiny orders served")
 	check((game2.piece_views[1] as Array).is_empty(), "skewer 1 emptied")
 	await get_tree().create_timer(0.8).timeout
 	check(_has_overlay(game2, "win_overlay.gd"), "tiny win overlay shown")
@@ -174,8 +196,9 @@ func _ready() -> void:
 	check(game3.belt_piece_views.size() == 1, "belt piece view created")
 	var blocker_view = game3.belt_piece_views[0]
 	var blocker_start: Vector2 = blocker_view.position
+	check(blocker_start.distance_to(game3.belt_slot_center(0)) < 0.5, "new piece enters at fixed bottom point")
 	await get_tree().create_timer(0.25).timeout
-	check(is_instance_valid(blocker_view) and blocker_view.position.distance_to(blocker_start) > 0.5, "belt piece rides the rotating plate")
+	check(is_instance_valid(blocker_view) and blocker_view.position.distance_to(blocker_start) < 0.01, "belt piece stays fixed on the belt")
 	check(not game3.stuck, "belt not full yet")
 	check(game3._try_pick(0), "serving piece accepted")
 	await _wait_idle(game3)
@@ -188,8 +211,8 @@ func _ready() -> void:
 	var stuck_level := {
 		"version": 1, "game": "sushi_skewers", "seed": 3, "difficulty": 1,
 		"skewer_count": 3, "ingredient_kinds": 3, "active_customers": 1,
-		"belt_capacity": 2, "order_count": 2, "min_recipe": 1, "max_recipe": 4,
-		"total_pieces": 5, "skewers": [[1], [2], [0, 0, 0]], "orders": [[0, 0, 0], [1, 2]], "solution": [2, 2, 2, 0, 1],
+		"belt_capacity": 2, "order_count": 3, "min_recipe": 1, "max_recipe": 4,
+		"total_pieces": 5, "skewers": [[1], [2], [0, 0, 0]], "orders": [[0, 0, 0], [1], [2]], "solution": [2, 2, 2, 0, 1],
 	}
 	var game4: Node = scene.instantiate()
 	game4.level_override = stuck_level
@@ -203,8 +226,17 @@ func _ready() -> void:
 	check(game4.belt_logic.size() == 2, "belt full")
 	check(game4.stuck, "full belt with orders left is stuck")
 	check(_has_overlay(game4, "stuck_overlay.gd"), "stuck overlay shown")
+	check(game4.belt_piece_views[0].position.distance_to(game4.belt_slot_center(1)) < 0.5, "older piece shifts to second belt slot")
+	check(game4.belt_piece_views[1].position.distance_to(game4.belt_slot_center(0)) < 0.5, "newest piece stays at bottom entry point")
+	# Full-belt rejection is a no-op with a subtle belt pulse.
+	game4.stuck = false
+	var full_before := JSON.stringify([game4.skewers_logic, game4.belt_logic, game4.progress])
+	check(not game4._try_pick(2), "full belt rejects placement")
+	check(float(game4.belt_view.get("_deny_time")) > 0.0, "full belt shows subtle denial feedback")
+	check(JSON.stringify([game4.skewers_logic, game4.belt_logic, game4.progress]) == full_before, "full belt rejection is a no-op")
+	game4.stuck = true
 	check(not game4._try_pick(2), "picks rejected while stuck")
-	check(game4.progress == [0, 0], "no progress while stuck")
+	check(game4.progress == [0, 0, 0], "no progress while stuck")
 	game4.queue_free()
 	await get_tree().process_frame
 
