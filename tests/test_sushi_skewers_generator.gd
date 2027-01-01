@@ -75,6 +75,10 @@ func test_rules() -> void:
 	check(Rules.all_served([[0], [1]], [1, 1]), "all_served true")
 	check(Rules.served_pieces(orders, [1, 1, 2]) == 4, "served_pieces")
 	check(Rules.orders_served(orders, [2, 0, 2]) == 2, "orders_served")
+	var grouped := Rules.group_recipe([0, 0, 5], 1)
+	check(grouped.size() == 2, "group_recipe merges repeated kinds")
+	check(int(grouped[0]["kind"]) == 0 and int(grouped[0]["count"]) == 2 and int(grouped[0]["served"]) == 1, "group_recipe first group")
+	check(int(grouped[1]["kind"]) == 5 and int(grouped[1]["count"]) == 1 and int(grouped[1]["served"]) == 0, "group_recipe second group")
 	check(Rules.can_pick([[0], []], [], 3, 0), "can pick non-empty skewer")
 	check(not Rules.can_pick([[0], []], [], 3, 1), "cannot pick empty skewer")
 	check(not Rules.can_pick([[0], []], [1, 2], 2, 0), "cannot pick when belt full")
@@ -222,12 +226,20 @@ func test_invariants() -> void:
 		for oid in orders.size():
 			var recipe: Array = orders[oid]
 			check(recipe.size() >= int(e["min"]) and recipe.size() <= int(e["max"]), "d=%d order %d length in range" % [d, oid])
-			for kind_v in recipe:
-				var kind := int(kind_v)
+			for i in recipe.size():
+				var kind := int(recipe[i])
 				check(kind >= 0 and kind < int(e["kinds"]), "d=%d order %d valid kind" % [d, oid])
 				if kind >= 0 and kind < int(e["kinds"]):
 					order_counts[kind] += 1
 				order_total += 1
+				if i > 0:
+					check(int(recipe[i - 1]) <= kind, "d=%d order %d grouped by kind" % [d, oid])
+			var grouped := Rules.group_recipe(recipe, 0)
+			check(grouped.size() >= 1 and grouped.size() <= 2, "d=%d order %d has 1-2 kinds" % [d, oid])
+			var grouped_total := 0
+			for g_v in grouped:
+				grouped_total += int(g_v["count"])
+			check(grouped_total == recipe.size(), "d=%d order %d groups sum to recipe" % [d, oid])
 		check(total == order_total and total == int(lvl["total_pieces"]), "d=%d total pieces consistent" % d)
 		for kind in int(e["kinds"]):
 			check(order_counts[kind] > 0, "d=%d kind %d present" % [d, kind])

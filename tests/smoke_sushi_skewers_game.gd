@@ -4,6 +4,7 @@ extends Node
 
 const Rules := preload("res://games/sushi_skewers/sushi_rules.gd")
 const Gen := preload("res://games/sushi_skewers/sushi_generator.gd")
+const IngredientView := preload("res://games/sushi_skewers/sushi_ingredient_view.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_sushi_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -48,6 +49,10 @@ func _ready() -> void:
 	check(game.belt_logic.is_empty() and game.belt_piece_views.is_empty(), "belt starts empty")
 	check(game.order_views[0].has_order(), "first customer card shows an order")
 	check(game.progress_label.text.contains("Served 0/%d" % game.total_pieces), "progress label shows 0 served")
+	for sv in game.piece_views:
+		check((sv as Array).size() > 0, "active skewer chunk not empty")
+		check((sv as Array).size() <= game.SKEWER_CAPACITY, "active skewer chunk limited to capacity")
+		check((sv as Array).size() <= 5, "skewers restock at five big pieces")
 	# Belt slots sit on a circle (round conveyor table).
 	var seen_slots := {}
 	for i in game.belt_capacity:
@@ -55,6 +60,22 @@ func _ready() -> void:
 		check(absf(slot_center.distance_to(game.TABLE_CENTER) - game.TABLE_RING_R) < 0.01, "belt slot %d on ring radius" % i)
 		seen_slots[Vector2i(slot_center.round())] = true
 	check(seen_slots.size() == game.belt_capacity, "belt slots are distinct around the circle")
+	# Conveyor plates drift slowly around the ring.
+	var rot_start: Vector2 = game.belt_slot_center(0)
+	await get_tree().create_timer(0.25).timeout
+	var rot_end: Vector2 = game.belt_slot_center(0)
+	check(rot_start.distance_to(rot_end) > 0.5, "belt plates rotate over time")
+	check(absf(rot_end.distance_to(game.TABLE_CENTER) - game.TABLE_RING_R) < 0.01, "rotating belt slot stays on ring")
+	# Vector fallback path still exposes the quantity badge when a sprite is missing.
+	var fallback_icon = IngredientView.new()
+	fallback_icon.setup(0, 64.0)
+	fallback_icon.texture = null
+	fallback_icon.set_count_badge(2)
+	add_child(fallback_icon)
+	await get_tree().process_frame
+	check(fallback_icon.texture == null and fallback_icon.count_badge == 2, "vector fallback keeps quantity badge")
+	fallback_icon.queue_free()
+	await get_tree().process_frame
 
 	# Illegal picks leave the state untouched.
 	var before_state := JSON.stringify([game.skewers_logic, game.belt_logic, game.progress])
@@ -151,6 +172,10 @@ func _ready() -> void:
 	check(game3.progress == [0, 0], "blocker did not serve order 0")
 	check(game3.belt_logic == [1], "blocker sits on belt")
 	check(game3.belt_piece_views.size() == 1, "belt piece view created")
+	var blocker_view = game3.belt_piece_views[0]
+	var blocker_start: Vector2 = blocker_view.position
+	await get_tree().create_timer(0.25).timeout
+	check(is_instance_valid(blocker_view) and blocker_view.position.distance_to(blocker_start) > 0.5, "belt piece rides the rotating plate")
 	check(not game3.stuck, "belt not full yet")
 	check(game3._try_pick(0), "serving piece accepted")
 	await _wait_idle(game3)
