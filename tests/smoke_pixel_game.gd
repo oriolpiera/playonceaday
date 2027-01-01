@@ -75,12 +75,12 @@ func _ready() -> void:
 	# --- bench-full invalid move + stuck detection (injected level) ----------
 	var stuck_level := {
 		"version": 1, "game": "pixel_pop", "seed": 1, "difficulty": 1,
-		"size": 3, "colors": 2, "bench_capacity": 1,
+		"size": 3, "colors": 3, "bench_capacity": 1,
 		"cells": [0, 0, 0, 0, 1, 0, 0, 0, 0],
 		"hp": [1, 1, 1, 1, 1, 1, 1, 1, 1],
 		"queues": [
 			[{"color": 0, "ammo": 9}],
-			[{"color": 1, "ammo": 2}],
+			[{"color": 2, "ammo": 2}],
 			[{"color": 0, "ammo": 1}],
 		],
 		"par": 2,
@@ -94,20 +94,57 @@ func _ready() -> void:
 	check(game2.bench_cap == 1, "override bench capacity 1")
 	check(game2.queues.size() == 3, "override has three parallel queues")
 	check(not game2.stuck, "not stuck before first move")
-	# queue 1 pig needs an exposed colour-1 pixel, but only the shielded centre is colour 1
-	check(not game2._try_send_queue(1), "non-matching parallel queue rejected")
-	check(not game2.stuck, "non-matching rejection leaves game unstuck")
-	check(_total_pigs(game2.queues) == 3 and game2.cells_alive == 9, "non-matching rejection left state unchanged")
+	# a shooter colour that is not on the board can still do its lap and leave
+	check(game2._try_send_queue(1), "no-hit shooter can be launched")
+	await _wait_idle(game2)
+	check(game2.cells_alive == 9 and _total_pigs(game2.queues) == 2, "no-hit lap left state unchanged")
+	check(game2.bench.is_empty() and not game2.stuck, "no-hit shooter did not park and game is still live")
 	# pig 0: 8 border hits, 1 leftover -> parks on the only bench slot
 	check(game2._try_send_queue(0), "first send from queue 0 accepted")
 	await _wait_idle(game2)
 	check(game2.cells_alive == 1, "only centre pixel remains")
 	check(game2.bench.size() == 1 and int(game2.bench[0]["ammo"]) == 1, "leftover pig parked on bench")
-	# no legal move left: queue 1 would need a second bench slot, queue 2 cannot hit
-	check(game2.stuck, "stuck detected")
+	# another shooter that cannot hit anything is allowed to do its lap and leave the stage
+	check(game2._try_send_queue(2), "second no-hit shooter can be launched")
+	await _wait_idle(game2)
+	check(game2.bench.size() == 1, "no-hit shooter left without parking on the bench")
+	check(not game2.stuck, "still not stuck while shooters remain")
+	check(game2._try_send_bench(0), "waiting no-hit shooter can leave too")
+	await _wait_idle(game2)
+	check(game2.bench.is_empty() and _total_pigs(game2.queues) == 0, "no shooters remain")
+	check(game2.stuck, "stuck detected when no shooters remain")
 	check(_has_overlay(game2, "stuck_overlay.gd"), "stuck overlay shown")
 	check(game2.progress_label.text == "Pixels left: 1", "progress label correct (%s)" % game2.progress_label.text)
 	game2.queue_free()
+	await get_tree().process_frame
+
+	# --- up to 4 simultaneous laps ------------------------------------------
+	var concurrent_level := {
+		"version": 1, "game": "pixel_pop", "seed": 1, "difficulty": 1,
+		"size": 3, "colors": 2, "bench_capacity": 5,
+		"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+		"hp": [1, 1, 1, 1, 1, 1, 1, 1, 1],
+		"queues": [
+			[{"color": 0, "ammo": 1}, {"color": 0, "ammo": 1}],
+			[{"color": 0, "ammo": 1}, {"color": 0, "ammo": 1}],
+			[{"color": 0, "ammo": 1}],
+		],
+		"par": 5,
+		"solution": [],
+	}
+	var game_conc: Node = scene.instantiate()
+	game_conc.level_override = concurrent_level
+	add_child(game_conc)
+	await get_tree().process_frame
+	check(game_conc._try_send_queue(0), "concurrent send 1 accepted")
+	check(game_conc._try_send_queue(0), "concurrent send 2 accepted")
+	check(game_conc._try_send_queue(1), "concurrent send 3 accepted")
+	check(game_conc._try_send_queue(1), "concurrent send 4 accepted")
+	check(game_conc.active_laps == 4, "four laps active at once (%d)" % game_conc.active_laps)
+	check(not game_conc._try_send_queue(2), "fifth simultaneous lap rejected")
+	await _wait_idle(game_conc)
+	check(game_conc.active_laps == 0 and game_conc.cells_alive == 5, "four laps removed four pixels (%d alive)" % game_conc.cells_alive)
+	game_conc.queue_free()
 	await get_tree().process_frame
 
 	# --- bench-full reject vs legal finisher in a non-stuck state ------------

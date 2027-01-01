@@ -36,6 +36,8 @@ const QUEUE_UPCOMING_OFFSET_X := 132.0
 const QUEUE_UPCOMING_STEP := 42.0
 const QUEUE_UPCOMING_RADIUS := 21.0
 const QUEUE_PREVIEW_MAX := 4
+const MAX_CONCURRENT_LAPS := 4
+const LAP_TIME := 4.0
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -57,6 +59,8 @@ var taps := 0
 var start_ms := 0
 var elapsed_ms := 0
 var busy := false
+var active_laps := 0
+var lap_uid := 0
 var finished := false
 var stuck := false
 var level_override: Dictionary = {}  # test hook
@@ -242,7 +246,7 @@ func queue_upcoming_pos(q_idx: int, slot: int) -> Vector2:
 	return Vector2(lane_left + QUEUE_UPCOMING_OFFSET_X + float(slot) * QUEUE_UPCOMING_STEP, QUEUE_ROW_Y)
 
 
-func _sync_shooters(hide_bench_idx: int = -1) -> void:
+func _sync_shooters() -> void:
 	for child in shooters_layer.get_children():
 		shooters_layer.remove_child(child)
 		child.queue_free()
@@ -262,9 +266,9 @@ func _sync_shooters(hide_bench_idx: int = -1) -> void:
 			small.position = queue_upcoming_pos(q_idx, i)
 			shooters_layer.add_child(small)
 	for i in bench.size():
-		if i == hide_bench_idx:
-			continue
 		var pig: Dictionary = bench[i]
+		if bool(pig.get("in_flight", false)):
+			continue
 		var view: PixelShooterView = ShooterView.new()
 		view.setup(Gen.PALETTE[int(pig["color"])], int(pig["ammo"]), 42.0)
 		view.position = bench_slot_center(i)
@@ -289,7 +293,7 @@ func _invalid_feedback() -> void:
 # --- input -----------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if busy or finished or stuck:
+	if finished or stuck:
 		return
 	var pos := Vector2(-1, -1)
 	if event is InputEventMouseButton:
@@ -331,7 +335,11 @@ func _dry_lap(color: int, ammo: int) -> Dictionary:
 
 
 func _try_send_queue(q_idx: int = 0) -> bool:
-	if busy or finished or stuck or q_idx < 0 or q_idx >= queues.size():
+	if finished or stuck or q_idx < 0 or q_idx >= queues.size():
+		return false
+	if active_laps >= MAX_CONCURRENT_LAPS:
+		_toast("Max 4 balls rolling!")
+		_invalid_feedback()
 		return false
 	var qarr: Array = queues[q_idx]
 	if qarr.is_empty():
@@ -339,10 +347,8 @@ func _try_send_queue(q_idx: int = 0) -> bool:
 	var pig: Dictionary = qarr[0]
 	var dry := _dry_lap(int(pig["color"]), int(pig["ammo"]))
 	var res: Dictionary = dry["res"]
-	if (res["hits"] as Array).is_empty():
-		_invalid_feedback()
-		return false
-	if int(res["ammo_left"]) > 0 and bench.size() >= bench_cap:
+	var has_hits := not (res["hits"] as Array).is_empty()
+	if has_hits and int(res["ammo_left"]) > 0 and bench.size() >= bench_cap:
 		_toast("Bench full! Use a waiting shooter first.")
 		_invalid_feedback()
 		return false
@@ -353,14 +359,16 @@ func _try_send_queue(q_idx: int = 0) -> bool:
 
 
 func _try_send_bench(k: int) -> bool:
-	if busy or finished or stuck or k < 0 or k >= bench.size():
+	if finished or stuck or k < 0 or k >= bench.size():
 		return false
-	var pig: Dictionary = bench[k]
-	var dry := _dry_lap(int(pig["color"]), int(pig["ammo"]))
-	var res: Dictionary = dry["res"]
-	if (res["hits"] as Array).is_empty():
+	if active_laps >= MAX_CONCURRENT_LAPS:
+		_toast("Max 4 balls rolling!")
 		_invalid_feedback()
 		return false
+	var pig: Dictionary = bench[k]
+	if bool(pig.get("in_flight", false)):
+		return false
+	var dry := _dry_lap(int(pig["color"]), int(pig["ammo"]))
 	var from_pos := bench_slot_center(k)
 	bench.remove_at(k)
 	taps += 1
@@ -370,13 +378,25 @@ func _try_send_bench(k: int) -> bool:
 
 func _commit_lap(pig: Dictionary, dry: Dictionary, _source: String, _bench_idx: int, from_pos: Vector2) -> void:
 	var res: Dictionary = dry["res"]
+	var hits: Array = res["hits"]
 	cells_colors = dry["colors"]
 	cells_hp = dry["hp"]
-	var left := int(res["ammo_left"])
+	# Commit all destroyed pixels immediately so concurrent laps see the new board.
+	for h in hits:
+		if bool(h["destroyed"]):
+			cells_alive -= 1
+	_refresh_progress()
+	# A ball that hits nothing leaves the stage even if it had ammo left.
+	var left := int(res["ammo_left"]) if not hits.is_empty() else 0
+	var bench_pig: Dictionary = {}
 	if left > 0:
-		bench.append({"color": int(pig["color"]), "ammo": left})
+		bench_pig = {"color": int(pig["color"]), "ammo": left, "in_flight": true, "uid": lap_uid}
+		lap_uid += 1
+		bench.append(bench_pig)
+	active_laps += 1
 	busy = true
-	_animate_lap(pig, res, left, from_pos)
+	_sync_shooters()
+	_animate_lap(pig, res, left, from_pos, bench_pig)
 
 
 func _track_point(t: float) -> Vector2:
@@ -444,11 +464,9 @@ func _track_apply(t: float, node: Node2D, trail: Line2D, shadow: Node2D = null) 
 		shadow.modulate.a = 1.0 - 0.28 * hop / 10.0
 
 
-func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2) -> void:
+func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2, bench_pig: Dictionary) -> void:
 	var hex: String = Gen.PALETTE[int(pig["color"])]
 	AudioManager.play("send")
-	var hide_idx := bench.size() - 1 if left > 0 else -1
-	_sync_shooters(hide_idx)
 
 	var shadow: Node2D = ShadowView.new()
 	shadow.setup(46.0)
@@ -481,8 +499,8 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 
 	var hits: Array = res["hits"]
 	var n := hits.size()
-	var lap_time := clampf(0.5 + 0.045 * float(n), 0.6, 1.35)
-	var hit_delay := lap_time * 0.35 / float(maxi(n, 1))
+	var lap_time := LAP_TIME
+	var hit_delay := lap_time * 0.80 / float(maxi(n, 1))
 	var bolt_time := clampf(0.09 - 0.003 * float(n), 0.03, 0.09)
 	var move_tw := temp.create_tween()
 	move_tw.tween_method(_track_apply.bind(temp, trail, shadow), 0.0, 1.0, lap_time).set_trans(Tween.TRANS_LINEAR)
@@ -508,7 +526,6 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 		var destroyed := bool(h["destroyed"])
 		view.apply_hit(int(h["hp_after"]), destroyed)
 		if destroyed:
-			cells_alive -= 1
 			AudioManager.play("pop")
 			Juice.dust(fx_layer, center, Color(hex).lightened(0.25))
 		_refresh_progress()
@@ -532,48 +549,43 @@ func _animate_lap(pig: Dictionary, res: Dictionary, left: int, from_pos: Vector2
 		await out_tw.finished
 		temp.queue_free()
 	else:
-		var target := bench_slot_center(bench.size() - 1)
-		var ret_tw := temp.create_tween()
-		ret_tw.tween_property(temp, "position", target, 0.20).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD)
-		await ret_tw.finished
+		var target_idx := -1
+		for bi in bench.size():
+			if is_same(bench[bi], bench_pig):
+				target_idx = bi
+				break
+		if target_idx >= 0:
+			var target := bench_slot_center(target_idx)
+			var ret_tw := temp.create_tween()
+			ret_tw.tween_property(temp, "position", target, 0.20).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_QUAD)
+			await ret_tw.finished
+			bench_pig["in_flight"] = false
 		temp.queue_free()
 		AudioManager.play("place", 1.0, -3.0)
 
+	active_laps = maxi(0, active_laps - 1)
+	busy = active_laps > 0
 	_sync_shooters()
 	_refresh_exposure()
-	busy = false
-	if cells_alive <= 0:
-		_win()
-	else:
-		_check_stuck()
+	if active_laps == 0:
+		if cells_alive <= 0:
+			_win()
+		else:
+			_check_stuck()
 
 
 # --- stuck / win ------------------------------------------------------------
 
-func _has_exposed_color(exposed: PackedByteArray, color: int) -> bool:
-	for i in cells_colors.size():
-		if cells_colors[i] == color and exposed[i] == 1:
-			return true
-	return false
-
-
+## A shooter that cannot hit anything may still be launched and leaves the stage;
+## the level is only stuck when no shooters remain while pixels are left.
 func _check_stuck() -> void:
-	if finished or stuck or busy or cells_alive <= 0:
+	if finished or stuck or active_laps > 0 or cells_alive <= 0:
 		return
-	var exposed := Rules.compute_exposed(cells_colors, size)
-	for pig in bench:
-		if _has_exposed_color(exposed, int(pig["color"])):
-			return
 	for qarr in queues:
-		if (qarr as Array).is_empty():
-			continue
-		var front: Dictionary = (qarr as Array)[0]
-		if _has_exposed_color(exposed, int(front["color"])):
-			var dry := _dry_lap(int(front["color"]), int(front["ammo"]))
-			var res: Dictionary = dry["res"]
-			if not (res["hits"] as Array).is_empty():
-				if int(res["ammo_left"]) == 0 or bench.size() < bench_cap:
-					return
+		if not (qarr as Array).is_empty():
+			return
+	if not bench.is_empty():
+		return
 	_set_stuck()
 
 
@@ -585,7 +597,7 @@ func _set_stuck() -> void:
 	var overlay: Control = StuckOverlay.new()
 	overlay.setup({
 		"game_id": GAME_ID,
-		"message": "No shooter can hit an exposed pixel.",
+		"message": "No shooters left to clear the picture.",
 		"hint": "Try a different order.",
 	})
 	ui_layer.add_child(overlay)
