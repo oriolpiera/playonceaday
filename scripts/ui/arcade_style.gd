@@ -124,6 +124,53 @@ static func textured_field(ci: CanvasItem, size: Vector2) -> void:
 	fill_ellipse(ci, Vector2(size.x * 0.5, size.y * 0.43), Vector2(size.x * 0.52, size.y * 0.34), Color(0.35, 0.42, 0.85, 0.06), 48)
 
 
+static func beach_field(ci: CanvasItem, size: Vector2) -> void:
+	var w := maxf(size.x, 1.0)
+	var h := maxf(size.y, 1.0)
+	# Beach backdrop: warm sky, turquoise sea with foam lines, golden sand.
+	var sky_bottom := h * 0.42
+	gradient_polygon(ci, PackedVector2Array([
+		Vector2(0, 0), Vector2(w, 0), Vector2(w, sky_bottom), Vector2(0, sky_bottom)
+	]), Color("#4fc4d8"), Color("#b4ebe2"))
+	fill_ellipse(ci, Vector2(w * 0.80, h * 0.07), Vector2(w * 0.20, w * 0.20), Color(1.0, 0.93, 0.62, 0.42), 40)
+	fill_ellipse(ci, Vector2(w * 0.80, h * 0.07), Vector2(w * 0.12, w * 0.12), Color(1.0, 0.97, 0.78, 0.55), 32)
+	var sea_top := h * 0.34
+	var sea_bottom := h * 0.64
+	gradient_polygon(ci, PackedVector2Array([
+		Vector2(0, sea_top), Vector2(w, sea_top), Vector2(w, sea_bottom), Vector2(0, sea_bottom)
+	]), Color("#2aa7c0"), Color("#1a7a9d"))
+	for i in 10:
+		var wy := sea_top + (float(i) + 0.7) * (sea_bottom - sea_top) / 10.0
+		var amp := 5.0 + float(i % 3) * 3.0
+		var pts := PackedVector2Array()
+		var segs := 12
+		for s in segs + 1:
+			var px := w * float(s) / float(segs)
+			var py := wy + sin(float(s) * 1.4 + float(i) * 0.9) * amp
+			pts.append(Vector2(px, py))
+		ci.draw_polyline(pts, Color(1, 1, 1, 0.15 + float(i % 2) * 0.07), 3.0, true)
+	var sand_top := h * 0.58
+	gradient_polygon(ci, PackedVector2Array([
+		Vector2(0, sand_top), Vector2(w, sand_top), Vector2(w, h), Vector2(0, h)
+	]), Color("#f7e1ac"), Color("#e3b576"))
+	gradient_polygon(ci, PackedVector2Array([
+		Vector2(0, sand_top), Vector2(w, sand_top), Vector2(w, sand_top + h * 0.045), Vector2(0, sand_top + h * 0.045)
+	]), Color(0.72, 0.55, 0.34, 0.20), Color(0.72, 0.55, 0.34, 0.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90210
+	for i in 220:
+		var sx := rng.randf() * w
+		var sy := sand_top + rng.randf() * (h - sand_top)
+		var r := rng.randf_range(1.5, 4.0)
+		var light := rng.randf() < 0.55
+		ci.draw_circle(Vector2(sx, sy), r, Color(1, 1, 1, 0.16) if light else Color(0.62, 0.42, 0.22, 0.12))
+	for i in 14:
+		var sx := rng.randf() * w
+		var sy := sand_top + h * 0.05 + rng.randf() * (h - sand_top - h * 0.08)
+		fill_ellipse(ci, Vector2(sx, sy), Vector2(7.0, 4.5), Color(1, 0.98, 0.9, 0.55), 12)
+		ci.draw_circle(Vector2(sx, sy), 2.0, Color(0.75, 0.55, 0.35, 0.35))
+
+
 static func glossy_pill(ci: CanvasItem, rect: Rect2, radius: float, top: Color, bottom: Color, rim: Color, gloss_alpha: float) -> void:
 	gradient_round_rect(ci, Rect2(rect.position + Vector2(0.0, 7.0), rect.size), radius, Color(0.02, 0.02, 0.10, 0.38), Color(0.02, 0.02, 0.10, 0.26), 8)
 	gradient_round_rect(ci, rect, radius, top, bottom, 8)

@@ -9,9 +9,11 @@ const Rules := preload("res://games/sand_sort/sand_rules.gd")
 static func validate(level: Dictionary) -> Dictionary:
 	var errors: Array[String] = []
 
-	for key in ["version", "game", "seed", "difficulty", "colors", "bucket_capacity", "conveyor_capacity", "columns", "grid_cols", "grid_rows", "buckets", "solution"]:
+	for key in ["version", "game", "seed", "difficulty", "colors", "conveyor_capacity", "columns", "grid_cols", "grid_rows", "buckets", "solution"]:
 		if not level.has(key):
 			errors.append("missing key: %s" % key)
+	if not level.has("color_capacities") and not level.has("bucket_capacity"):
+		errors.append("missing key: color_capacities")
 	if not errors.is_empty():
 		return {"ok": false, "errors": errors}
 
@@ -21,9 +23,9 @@ static func validate(level: Dictionary) -> Dictionary:
 	if color_count < 2 or color_count > Gen.PALETTE.size():
 		errors.append("colors out of range: %d" % color_count)
 		return {"ok": false, "errors": errors}
-	var capacity := int(level["bucket_capacity"])
-	if capacity < 1 or capacity > 8:
-		errors.append("bucket_capacity out of range: %d" % capacity)
+	var capacities := _read_capacities(level, color_count, errors)
+	if capacities.is_empty():
+		return {"ok": false, "errors": errors}
 	var conv_cap := int(level["conveyor_capacity"])
 	if conv_cap < 1 or conv_cap > 8:
 		errors.append("conveyor_capacity out of range: %d" % conv_cap)
@@ -36,9 +38,9 @@ static func validate(level: Dictionary) -> Dictionary:
 		return {"ok": false, "errors": errors}
 	var n := buckets.size()
 
-	var bucket_capacity_by_color: Array[int] = []
+	var bucket_count_by_color: Array[int] = []
 	for c in color_count:
-		bucket_capacity_by_color.append(0)
+		bucket_count_by_color.append(0)
 	var unlocked_count := 0
 	for i in n:
 		var b: Dictionary = buckets[i]
@@ -46,7 +48,7 @@ static func validate(level: Dictionary) -> Dictionary:
 		if bc < 0 or bc >= color_count:
 			errors.append("bucket %d invalid colour %d" % [i, bc])
 		else:
-			bucket_capacity_by_color[bc] += capacity
+			bucket_count_by_color[bc] += 1
 		if not bool(b.get("locked", false)):
 			unlocked_count += 1
 	if unlocked_count < 1:
@@ -69,21 +71,44 @@ static func validate(level: Dictionary) -> Dictionary:
 			else:
 				blocks_by_color[color] += 1
 	for c in color_count:
-		if blocks_by_color[c] != bucket_capacity_by_color[c]:
-			errors.append("colour %d blocks %d != bucket capacity %d" % [c, blocks_by_color[c], bucket_capacity_by_color[c]])
+		var capacity_total := capacities[c] * bucket_count_by_color[c]
+		if blocks_by_color[c] != capacity_total:
+			errors.append("colour %d blocks %d != bucket capacity %d" % [c, blocks_by_color[c], capacity_total])
 
 	var solution: Array = level["solution"]
 	if solution.size() != n:
 		errors.append("solution length %d != bucket count %d" % [solution.size(), n])
 
 	if errors.is_empty():
-		_replay(level, errors)
+		_replay(level, capacities, errors)
 
 	return {"ok": errors.is_empty(), "errors": errors}
 
 
-static func _replay(level: Dictionary, errors: Array[String]) -> void:
-	var capacity := int(level["bucket_capacity"])
+static func _read_capacities(level: Dictionary, color_count: int, errors: Array[String]) -> Array[int]:
+	var out: Array[int] = []
+	if level.has("color_capacities"):
+		var raw: Variant = level["color_capacities"]
+		if not (raw is Array) or (raw as Array).size() != color_count:
+			errors.append("color_capacities must have %d entries" % color_count)
+			return []
+		for c in color_count:
+			var cap := int((raw as Array)[c])
+			if cap < 1 or cap > 1000:
+				errors.append("color_capacities[%d] out of range: %d" % [c, cap])
+				return []
+			out.append(cap)
+		return out
+	var uniform := int(level.get("bucket_capacity", 0))
+	if uniform < 1 or uniform > 1000:
+		errors.append("bucket_capacity out of range: %d" % uniform)
+		return []
+	for c in color_count:
+		out.append(uniform)
+	return out
+
+
+static func _replay(level: Dictionary, capacities: Array[int], errors: Array[String]) -> void:
 	var conv_cap := int(level["conveyor_capacity"])
 	var grid_cols := int(level["grid_cols"])
 	var grid_rows := int(level["grid_rows"])
@@ -92,11 +117,11 @@ static func _replay(level: Dictionary, errors: Array[String]) -> void:
 	var columns: Array = []
 	for col in level["columns"]:
 		columns.append((col as Array).duplicate())
-	var present: Array[bool] = []
-	var locked: Array[bool] = []
+	var present_bits := (1 << n) - 1
+	var locked_bits := 0
 	for i in n:
-		present.append(true)
-		locked.append(bool((buckets[i] as Dictionary).get("locked", false)))
+		if bool((buckets[i] as Dictionary).get("locked", false)):
+			locked_bits |= 1 << i
 	var conveyor: Array = []
 	var solution: Array = level["solution"]
 	for step in solution.size():
@@ -104,28 +129,24 @@ static func _replay(level: Dictionary, errors: Array[String]) -> void:
 		if idx < 0 or idx >= n:
 			errors.append("step %d: invalid bucket index %d" % [step, idx])
 			return
-		if not present[idx]:
+		if (present_bits & (1 << idx)) == 0:
 			errors.append("step %d: bucket %d already sent" % [step, idx])
 			return
-		if locked[idx]:
+		if (locked_bits & (1 << idx)) != 0:
 			errors.append("step %d: bucket %d is still locked" % [step, idx])
+			return
+		if not Rules.is_top_bucket(present_bits, idx, grid_cols, grid_rows):
+			errors.append("step %d: bucket %d is not in the top row" % [step, idx])
 			return
 		if conveyor.size() >= conv_cap:
 			errors.append("step %d: conveyor already full" % step)
 			return
-		present[idx] = false
-		# sending unlocks adjacent locked buckets
-		var x := idx % grid_cols
-		var y := idx / grid_cols
-		if x > 0:
-			locked[idx - 1] = false
-		if x < grid_cols - 1:
-			locked[idx + 1] = false
-		if y > 0:
-			locked[idx - grid_cols] = false
-		if y < grid_rows - 1:
-			locked[idx + grid_cols] = false
-		conveyor.append({"id": idx, "color": int((buckets[idx] as Dictionary)["color"]), "remaining": capacity})
+		# sending unlocks current orthogonal neighbours (top row left/right and the bucket below)
+		for nb in Rules.unlock_targets(present_bits, idx, grid_cols, grid_rows):
+			locked_bits &= ~(1 << nb)
+		present_bits &= ~(1 << idx)
+		var bucket_color := int((buckets[idx] as Dictionary)["color"])
+		conveyor.append({"id": idx, "color": bucket_color, "remaining": capacities[bucket_color]})
 		Rules.full_resolve(columns, conveyor)
 		if conveyor.size() >= conv_cap and step < solution.size() - 1:
 			errors.append("step %d: conveyor clogged (stuck)" % step)

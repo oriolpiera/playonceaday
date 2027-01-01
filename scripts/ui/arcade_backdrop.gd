@@ -7,6 +7,7 @@ const Style := preload("res://scripts/ui/arcade_style.gd")
 
 var screen_size := Vector2(1080.0, 1920.0)
 var draw_frame := true
+var use_beach_field := false
 var frame_rect := Rect2(28.0, 248.0, 1024.0, 1132.0)
 var frame_radius := 58.0
 var frame_grid := true
@@ -22,7 +23,10 @@ var progress_pill_rect := Rect2()
 
 
 func _draw() -> void:
-	Style.textured_field(self, screen_size)
+	if use_beach_field:
+		Style.beach_field(self, screen_size)
+	else:
+		Style.textured_field(self, screen_size)
 	if draw_frame:
 		Style.glossy_frame(self, frame_rect, frame_radius, frame_grid)
 	if tray_rect.size.x > 0.0 and tray_rect.size.y > 0.0:

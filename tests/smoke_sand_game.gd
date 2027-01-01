@@ -32,13 +32,17 @@ func _ready() -> void:
 	var cfg := Gen.load_config()
 	var dp := Gen.difficulty_params(int(cfg["daily_difficulty"]))
 	var exp_buckets: int = int(dp["colors"]) * int(dp["per_color"])
-	var exp_cap: int = int(dp["capacity"])
-	var exp_cols: int = int(dp["columns"])
+	var exp_cols: int = 30
 	check(game.total_buckets == exp_buckets, "daily has %d buckets" % exp_buckets)
 	check(game.board_remaining == exp_buckets, "%d buckets on the board" % exp_buckets)
 	check(game.bucket_views.size() == exp_buckets, "%d bucket views" % exp_buckets)
-	check(game.capacity == exp_cap and game.conveyor_cap == int(cfg["conveyor_capacity"]), "capacity %d, conveyor %d" % [exp_cap, int(cfg["conveyor_capacity"])])
+	check(game.color_capacities.size() == int(dp["colors"]), "one capacity per colour")
+	check(game.conveyor_cap == int(cfg["conveyor_capacity"]), "conveyor %d" % int(cfg["conveyor_capacity"]))
 	check(game.columns_logic.size() == exp_cols, "%d sand columns" % exp_cols)
+	var art_blocks := 0
+	for col in game.columns_logic:
+		art_blocks += (col as Array).size()
+	check(art_blocks == 900, "daily artwork matrix is 30x30 (%d pixels)" % art_blocks)
 	check(game.conveyor_logic.is_empty(), "conveyor starts empty")
 
 	var solution: Array = game.level["solution"]
@@ -98,6 +102,33 @@ func _ready() -> void:
 	check(game2.finished, "tiny level finished")
 	check(game2.board_remaining == 0 and game2.conveyor_logic.is_empty(), "tiny level fully cleared")
 	game2.queue_free()
+	await get_tree().process_frame
+
+	# --- only the top row is selectable; columns compact upward --------------
+	var shift_level := {
+		"version": 1, "game": "sand_sort", "seed": 1, "difficulty": 1,
+		"colors": 2, "bucket_capacity": 1, "conveyor_capacity": 2,
+		"columns": [[0], [1]],
+		"grid_cols": 1, "grid_rows": 2,
+		"buckets": [
+			{"color": 0, "locked": false},
+			{"color": 1, "locked": false},
+		],
+		"solution": [0, 1],
+	}
+	var game_shift: Node = scene.instantiate()
+	game_shift.level_override = shift_level
+	add_child(game_shift)
+	await get_tree().process_frame
+	check(not game_shift._try_send_bucket(1), "bottom-row bucket cannot be taken")
+	check(game_shift.board_present[0] and game_shift.board_present[1], "rejected bottom tap changes nothing")
+	check(game_shift._try_send_bucket(0), "top-row bucket accepted")
+	await _wait_idle(game_shift)
+	check(game_shift._bucket_current_row(1) == 0, "bottom bucket rises into the top row")
+	check(game_shift._try_send_bucket(1), "risen bucket accepted")
+	await _wait_idle(game_shift)
+	check(game_shift.finished, "column-shift level finished")
+	game_shift.queue_free()
 	await get_tree().process_frame
 
 	# --- stuck: conveyor full while buckets remain (injected level) ----------
