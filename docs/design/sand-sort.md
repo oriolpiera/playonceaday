@@ -91,8 +91,12 @@ for every level, low levels included).
   `beach_day_30`, `sailboat_30` (4), `crab_beach_30`, `jellyfish_sea_30` (5).
 - `sand_art_view.gd` renders every logic pixel as a 6x6 mosaic of sand grains (30x30
   pixels -> 180x180 grains, no gaps between grains) with per-grain shade ramps, mineral
-  flecks and a light/dark bevel. `_animate_send` redraws the matrix and emits an aggregated
-  grain shower from the affected columns into the receiving bucket.
+  flecks and a light/dark bevel, cached as small grain textures so draining stays smooth.
+  The view keeps its own copy of the columns: `_animate_send` calls `play_drain` so
+  blocks disappear progressively (with a short settle-down motion) instead of vanishing in
+  one frame, and emits `block_drained` for every removed block to spawn a slow grain
+  stream falling into the receiving bucket. The bucket gauge fills smoothly over the same
+  drain time (`SandBucketView.animate_collected`).
 - `sand_grain.gd` is a tiny square pixel grain.
 - `sand_bucket_view.gd` loads the ComfyUI bucket sprites (one per palette colour,
   transparent PNG) and overlays the count/padlock; it keeps the dithered vector

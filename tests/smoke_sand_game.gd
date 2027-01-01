@@ -47,11 +47,16 @@ func _ready() -> void:
 
 	var solution: Array = game.level["solution"]
 	check(solution.size() == exp_buckets, "solution sends all %d buckets" % exp_buckets)
+	var first_send := true
 	for idx in solution:
 		var accepted: bool = game._try_send_bucket(int(idx))
 		check(accepted, "solution bucket %d accepted" % int(idx))
+		if first_send:
+			check(game.art_view.display_remaining() == 900, "artwork drains progressively instead of vanishing instantly")
+			first_send = false
 		await _wait_idle(game)
 	check(game.finished, "daily finished after solution")
+	check(game.art_view.display_remaining() == 0, "artwork visuals drained with the logic")
 	check(game.board_remaining == 0, "board empty")
 	check(game.conveyor_logic.is_empty(), "conveyor empty")
 	check(Rules.columns_empty(game.columns_logic), "all sand collected")
