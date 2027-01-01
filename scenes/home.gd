@@ -40,6 +40,15 @@ func _outlined(l: Label, outline_size: int, color: Color = OUTLINE) -> Label:
 	return l
 
 
+func _game_button(text: String, game_id: String, bg: Color, text_color: Color, font_size: int, art_size: int = 72, min_height: int = 112) -> Button:
+	var path := Registry.image_path(game_id)
+	if path != "":
+		var tex := load(path) as Texture2D
+		if tex != null:
+			return Ui.game_button(text, tex, bg, text_color, font_size, art_size, min_height)
+	return Ui.button(text, bg, text_color, font_size)
+
+
 func _build() -> void:
 	for child in get_children():
 		if child == _menu:
@@ -118,11 +127,11 @@ func _build() -> void:
 	if done_today:
 		var res := SaveManager.get_daily_result(today_game, today)
 		v.add_child(Ui.label("Today cleared in %s" % Ui.format_time(int(res.get("time_ms", 0))), 38, Ui.ACCENT))
-		var replay := Ui.button("REPLAY DAILY", Ui.ACCENT, OUTLINE, 44)
+		var replay := _game_button("REPLAY DAILY", today_game, Ui.ACCENT, OUTLINE, 44, 180, 220)
 		replay.pressed.connect(_on_daily.bind(today_game))
 		v.add_child(replay)
 	else:
-		var play := Ui.button("PLAY DAILY", Ui.ACCENT, OUTLINE, 46)
+		var play := _game_button("PLAY DAILY", today_game, Ui.ACCENT, OUTLINE, 46, 180, 220)
 		play.pressed.connect(_on_daily.bind(today_game))
 		v.add_child(play)
 
@@ -131,13 +140,26 @@ func _build() -> void:
 	v.add_child(gap_section)
 
 	v.add_child(_outlined(Ui.label("PRACTICE", 30, Style.TEXT_SOFT), 6))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 18)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(grid)
 	for game_id in Registry.ids():
-		var btn := Ui.button("PRACTICE  -  %s" % Registry.title(game_id), Ui.SECONDARY, Color("#ffffff"), 36)
-		btn.pressed.connect(_on_practice.bind(game_id))
-		v.add_child(btn)
+		var path := Registry.image_path(game_id)
+		var tex: Texture2D = load(path) as Texture2D if path != "" else null
 		var best_ms := SaveManager.practice_best_time_ms(game_id)
+		var subtitle := ""
 		if best_ms > 0:
-			v.add_child(Ui.label("Best: %s" % Ui.format_time(best_ms), 27, Style.TEXT_MUTED))
+			subtitle = "Best: %s" % Ui.format_time(best_ms)
+		var tile: Button
+		if tex != null:
+			tile = Ui.game_tile(Registry.title(game_id), subtitle, tex, Ui.SECONDARY, Color("#ffffff"), 32, 126)
+		else:
+			tile = Ui.game_tile(Registry.title(game_id), subtitle, null, Ui.SECONDARY, Color("#ffffff"), 34, 0)
+		tile.pressed.connect(_on_practice.bind(game_id))
+		grid.add_child(tile)
 
 
 func _on_daily(game_id: String) -> void:
