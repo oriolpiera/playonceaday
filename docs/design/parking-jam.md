@@ -4,7 +4,8 @@ Status: implemented (daily + practice, deterministic, headless tests). Game id `
 Inspired by the parking/bus escape wave (*Bus Traffic Fever!*, *Car Sort: Color Puzzle*,
 classic *Parking Jam*): a crowded top-down parking lot is filled with cars and buses facing
 fixed cardinal directions; tap a vehicle to drive it straight out if its lane to the border
-is clear. Vector-drawn top-down art in-engine; no external assets.
+is clear. Top-down orthographic vehicle sprites (ComfyUI Flux.2 Klein + BiRefNet,
+with a vector-drawn fallback) and in-engine direction arrows.
 
 ## 1. Rules (exact)
 
@@ -95,8 +96,13 @@ Generation takes ~0.2 ms per level.
 - `parking_jam_generator.gd`, `parking_jam_validator.gd` — pure.
 - `parking_lot_view.gd` (asphalt board, bay lines, curb/gate chevrons, cone obstacles,
   persistent tire marks, blocker flash, hit-testing) and `parking_vehicle_view.gd`
-  (vector-drawn top-down cars/buses with windshields, headlights, taillights, wheels,
+  (top-down sprites for car/family/bus/truck in 6 colours under `assets/parking_jam/`,
+  rotated in-engine to the vehicle's cardinal direction with a long white roof arrow,
+  plus the vector-drawn fallback with windshields, headlights, taillights, wheels and
   bump animation) — views.
+- `parking_backdrop.gd`: dim night-time street backdrop (sidewalks, road lanes,
+  crosswalks, rooftops, trees and street lamps) behind the glossy frame, kept
+  low-contrast so the lot and vehicles stay dominant.
 - `parking_jam_game.gd` — controller (tap input, exit tween/rev SFX, progress, save,
   win/stuck overlays, hamburger menu difficulty restart).
 - `tests/test_parking_jam_generator.gd`: rules (cells/rays/blocker/obstacle/unsolvable),

@@ -1,10 +1,17 @@
 class_name ParkingVehicleView
 extends Node2D
-## Vector-drawn top-down car/bus. Front points along the vehicle's facing
-## direction (headlights + windshield mark the exit side). Logic lives in the
-## controller and rules; this node only draws and plays bump/idle feedback.
+## Top-down car/bus sprite, rendered with ComfyUI (Flux.2 Klein) when an asset
+## exists for the colour/direction, with a vector-drawn fallback. Front points
+## along the vehicle's facing direction (headlights + windshield mark the exit
+## side). Logic lives in the controller and rules; this node only draws and
+## plays bump/idle feedback.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+
+const SPRITE_COLORS := ["red", "blue", "green", "yellow", "purple", "cyan"]
+const SPRITE_DIR := "res://assets/parking_jam/"
+
+static var _sprite_cache: Dictionary = {}
 
 const BODY_COLORS := [
 	[Color("#ff7085"), Color("#c9334b")],
@@ -30,7 +37,30 @@ var is_bus := false
 var cell_size := 100.0
 var color_idx := 0
 var home_pos := Vector2.ZERO
+var texture: Texture2D = null
 var _bump_tween: Tween
+
+
+static func sprite_for(p_color: int, p_kind: String) -> Texture2D:
+	var color_name: String = SPRITE_COLORS[posmod(p_color, SPRITE_COLORS.size())]
+	var key := "%s_%d" % [p_kind, posmod(p_color, SPRITE_COLORS.size())]
+	if _sprite_cache.has(key):
+		return _sprite_cache[key]
+	var tex: Texture2D = null
+	for kind in [p_kind, "bus" if p_kind == "truck" else "car"]:
+		var path := "%s%s_%s.png" % [SPRITE_DIR, kind, color_name]
+		if ResourceLoader.exists(path):
+			tex = load(path) as Texture2D
+			break
+	_sprite_cache[key] = tex
+	return tex
+
+
+static func sprite_kind_for(p_vehicle: Dictionary) -> String:
+	var vid := int(p_vehicle.get("id", 0))
+	if int(p_vehicle.get("length", 2)) >= 3:
+		return "truck" if vid % 3 == 1 else "bus"
+	return "family" if vid % 3 == 2 else "car"
 
 
 func setup(vehicle: Dictionary, p_cell_size: float, p_pos: Vector2) -> void:
@@ -42,6 +72,7 @@ func setup(vehicle: Dictionary, p_cell_size: float, p_pos: Vector2) -> void:
 	color_idx = int(vehicle.get("color", 0)) % BODY_COLORS.size()
 	home_pos = p_pos
 	position = p_pos
+	texture = sprite_for(color_idx, sprite_kind_for(vehicle))
 	queue_redraw()
 
 
@@ -77,6 +108,9 @@ func begin_exit() -> void:
 
 
 func _draw() -> void:
+	if texture != null:
+		_draw_sprite()
+		return
 	var angle := float(dir) * PI * 0.5
 	draw_set_transform(Vector2.ZERO, angle, Vector2.ONE)
 
@@ -172,3 +206,37 @@ func _draw() -> void:
 		Style.outline_round_rect(self, tl, light_h * 0.4, Color("#4d121b"), 1.5, 4)
 
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_sprite() -> void:
+	# Sprites are top-down orthographic and point north, so rotating them to
+	# the vehicle's direction is geometrically valid.
+	draw_set_transform(Vector2.ZERO, float(dir) * PI * 0.5, Vector2.ONE)
+	var cell_len := cell_size * float(length)
+	var draw_w := cell_size * (0.80 if is_bus else 0.86)
+	var draw_size := Vector2(draw_w, cell_len * 0.88)
+	var body_rect := Rect2(-draw_size * 0.5, draw_size)
+	# Ground shadow and contact shade.
+	Style.fill_ellipse(self, Vector2(2.0, 6.0), Vector2(draw_size.x * 0.54, draw_size.y * 0.46), Color(0.02, 0.02, 0.10, 0.34))
+	draw_texture_rect(texture, body_rect, false)
+	_draw_direction_arrow()
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_direction_arrow() -> void:
+	# The sprite transform already points -y along the vehicle's heading.
+	var center := Vector2(0.0, cell_size * (0.10 if is_bus else 0.32))
+	var s := cell_size * (0.38 if is_bus else 0.34)
+	var points := PackedVector2Array([
+		center + Vector2(0.0, -s * 0.95),
+		center + Vector2(s * 0.66, -s * 0.06),
+		center + Vector2(s * 0.27, -s * 0.06),
+		center + Vector2(s * 0.27, s * 0.78),
+		center + Vector2(-s * 0.27, s * 0.78),
+		center + Vector2(-s * 0.27, -s * 0.06),
+		center + Vector2(-s * 0.66, -s * 0.06),
+	])
+	var outline := PackedVector2Array(points)
+	outline.append(points[0])
+	draw_colored_polygon(points, Color("#ffffff"))
+	draw_polyline(outline, Color(0.08, 0.10, 0.27, 0.88), maxf(2.0, cell_size * 0.040), true)
