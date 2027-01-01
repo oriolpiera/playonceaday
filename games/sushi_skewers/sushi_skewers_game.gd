@@ -18,7 +18,7 @@ const StuckOverlay := preload("res://scripts/ui/stuck_overlay.gd")
 const Menu := preload("res://scripts/ui/hamburger_menu.gd")
 const Registry := preload("res://core/game_registry.gd")
 const Ui := preload("res://scripts/ui/ui_style.gd")
-const Backdrop := preload("res://scripts/ui/arcade_backdrop.gd")
+const Backdrop := preload("res://games/sushi_skewers/sushi_backdrop.gd")
 const Style := preload("res://scripts/ui/arcade_style.gd")
 
 const GAME_ID := "sushi_skewers"
@@ -31,10 +31,10 @@ const ORDER_AREA_W := 936.0
 const ORDER_GAP := 16.0
 const ORDER_MAX_W := 340.0
 const TABLE_CENTER := Vector2(540.0, 758.0)
-const TABLE_OUTER_R := 218.0
-const TABLE_INNER_R := 132.0
-const TABLE_RING_R := 175.0
-const BELT_PIECE_SIZE := 76.0
+const TABLE_OUTER_R := 226.0
+const TABLE_INNER_R := 128.0
+const TABLE_RING_R := 178.0
+const BELT_PIECE_SIZE := 90.0
 const SKEWER_AREA_TOP := 1000.0
 const SKEWER_AREA_H := 790.0
 const SKEWER_AREA_X := 50.0
@@ -42,6 +42,7 @@ const SKEWER_AREA_W := 980.0
 const SKEWER_GAP := 14.0
 const SKEWER_BASE_Y := 1730.0
 const STACK_SPAN := 680.0
+const SKEWER_CAPACITY := 5
 
 var level: Dictionary = {}
 var mode := "daily"
@@ -167,22 +168,19 @@ func _layout() -> void:
 		order_slot_rects.append(slot_rect)
 		order_card_rects.append(Rect2(sx + (slot_w - card_w) * 0.5, ORDER_Y, card_w, ORDER_H))
 
-	# Skewer columns and piece stacking geometry.
+	# Skewer columns and piece stacking geometry. Each physical skewer holds at
+	# most SKEWER_CAPACITY big pieces; deeper columns restock with a fresh skewer.
 	var count := maxi(1, skewer_count)
 	col_w = (SKEWER_AREA_W - SKEWER_GAP * float(count - 1)) / float(count)
-	var max_stack := 1
+	var max_visible := 1
 	for stack in skewers_logic:
-		max_stack = maxi(max_stack, (stack as Array).size())
-	step_y = clampf(STACK_SPAN / float(maxi(1, max_stack - 1)), 36.0, 82.0)
-	if max_stack <= 1:
-		step_y = 82.0
-	piece_size = minf(col_w * 0.68, minf(82.0, step_y * 1.16))
-	var max_block := (float(max_stack - 1) * step_y + piece_size)
-	# Keep the whole stack inside the skewer area even for very tall stacks.
-	if max_block > STACK_SPAN + piece_size:
-		step_y = (STACK_SPAN - piece_size * 0.5) / float(maxi(1, max_stack - 1))
-		step_y = maxf(step_y, 28.0)
-		piece_size = minf(col_w * 0.68, minf(82.0, step_y * 1.16))
+		max_visible = maxi(max_visible, mini((stack as Array).size(), SKEWER_CAPACITY))
+	piece_size = minf(col_w * 0.74, 136.0)
+	step_y = piece_size * 0.90
+	if max_visible > 1:
+		var fit_step := (STACK_SPAN - piece_size * 0.5) / float(max_visible - 1)
+		step_y = minf(step_y, fit_step)
+		step_y = maxf(step_y, piece_size * 0.72)
 	for i in count:
 		var cx := SKEWER_AREA_X + float(i) * (col_w + SKEWER_GAP)
 		skewer_rects.append(Rect2(cx, SKEWER_AREA_TOP, col_w, SKEWER_AREA_H))
@@ -224,13 +222,27 @@ func _build_scene() -> void:
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 10
 	add_child(ui_layer)
-	ui_layer.add_child(Style.make_title("SUSHI SKEWERS"))
-	ui_layer.add_child(Style.make_mode("DAILY" if mode == "daily" else "PRACTICE"))
+	var title_label: Label = Style.make_title("SUSHI SKEWERS")
+	title_label.add_theme_color_override("font_outline_color", Color("#4a130c"))
+	title_label.add_theme_color_override("font_shadow_color", Color(0.16, 0.05, 0.02, 0.45))
+	title_label.add_theme_constant_override("shadow_offset_y", 4)
+	ui_layer.add_child(title_label)
+	var mode_label: Label = Style.make_mode("DAILY" if mode == "daily" else "PRACTICE")
+	mode_label.add_theme_color_override("font_color", Color("#ffedc8"))
+	ui_layer.add_child(mode_label)
 	time_label = Style.make_time("00:00")
+	time_label.add_theme_color_override("font_outline_color", Color("#3c1c0f"))
+	time_label.add_theme_color_override("font_shadow_color", Color(0.10, 0.04, 0.02, 0.50))
 	ui_layer.add_child(time_label)
 	progress_label = Style.make_progress("")
+	progress_label.add_theme_color_override("font_color", Color("#fff2d8"))
+	progress_label.add_theme_color_override("font_outline_color", Color("#3c1c0f"))
 	ui_layer.add_child(progress_label)
-	ui_layer.add_child(Style.make_hint("Tap a skewer's top piece - a full belt jams the kitchen!"))
+	var hint_label: Label = Style.make_hint("Tap a skewer's top piece - a full belt jams the kitchen!")
+	hint_label.add_theme_color_override("font_color", Color("#fff1d4"))
+	hint_label.add_theme_color_override("font_outline_color", Color("#4a2412"))
+	hint_label.add_theme_constant_override("outline_size", 6)
+	ui_layer.add_child(hint_label)
 
 
 func _build_board() -> void:
@@ -239,8 +251,8 @@ func _build_board() -> void:
 	for i in skewer_count:
 		var rect: Rect2 = skewer_rects[i]
 		var stack_size: int = (skewers_logic[i] as Array).size()
-		var top_center_local := (SKEWER_BASE_Y - float(maxi(0, stack_size - 1)) * step_y) - SKEWER_AREA_TOP
-		var stick_top := clampf(top_center_local - piece_size * 0.5 - 30.0, 8.0, SKEWER_AREA_H - 80.0)
+		var visible_count := mini(SKEWER_CAPACITY, stack_size)
+		var stick_top := _skewer_stick_top(i, visible_count)
 		var stick_bottom := SKEWER_BASE_Y - SKEWER_AREA_TOP + piece_size * 0.5 + 16.0
 		var view = SkewerView.new()
 		view.setup(rect.size.x, rect.size.y, stick_top, stick_bottom, i)
@@ -248,18 +260,11 @@ func _build_board() -> void:
 		skewers_layer.add_child(view)
 		skewer_views.append(view)
 
-	# Sushi piece views on skewers (bottom -> top).
+	# Active sushi chunk per skewer (bottom -> top); deeper pieces wait for a refill.
 	piece_views.clear()
 	for i in skewer_count:
-		var stack: Array = skewers_logic[i]
-		var list: Array = []
-		for layer in stack.size():
-			var piece = IngredientView.new()
-			piece.setup(int(stack[layer]), piece_size)
-			piece.position = skewer_piece_center(i, layer)
-			items_layer.add_child(piece)
-			list.append(piece)
-		piece_views.append(list)
+		piece_views.append([])
+		_spawn_skewer_chunk(i, false)
 
 	# Order cards for active customers.
 	order_views.clear()
@@ -275,10 +280,80 @@ func _build_board() -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_belt_piece_positions()
 	if finished:
 		return
 	elapsed_ms = Time.get_ticks_msec() - start_ms
 	time_label.text = Ui.format_time(elapsed_ms)
+
+
+func _update_belt_piece_positions() -> void:
+	for i in belt_piece_views.size():
+		var v = belt_piece_views[i]
+		if v == null or not is_instance_valid(v):
+			continue
+		if bool(v.get("riding_belt")):
+			(v as Node2D).position = belt_slot_center(i)
+
+
+func _skewer_stick_top(skewer_idx: int, visible_count: int) -> float:
+	var top_center_local := (SKEWER_BASE_Y - float(maxi(0, visible_count - 1)) * step_y) - SKEWER_AREA_TOP
+	var top := top_center_local - piece_size * 0.5 - 30.0
+	if visible_count <= 0:
+		top = (SKEWER_BASE_Y - SKEWER_AREA_TOP) - piece_size * 0.5 - 12.0
+	return clampf(top, 8.0, SKEWER_AREA_H - 80.0)
+
+
+func _refresh_skewer_stick(skewer_idx: int, visible_count: int) -> void:
+	if skewer_idx < 0 or skewer_idx >= skewer_views.size():
+		return
+	var rect: Rect2 = skewer_rects[skewer_idx]
+	var stick_bottom := SKEWER_BASE_Y - SKEWER_AREA_TOP + piece_size * 0.5 + 16.0
+	var view = skewer_views[skewer_idx]
+	view.call("setup", rect.size.x, rect.size.y, _skewer_stick_top(skewer_idx, visible_count), stick_bottom, skewer_idx)
+
+
+func _spawn_skewer_chunk(skewer_idx: int, animate_in: bool) -> void:
+	var stack: Array = skewers_logic[skewer_idx]
+	var remaining := stack.size()
+	var count := mini(SKEWER_CAPACITY, remaining)
+	var first_index := remaining - count
+	var views: Array = []
+	var targets: Array[Vector2] = []
+	for layer in count:
+		var piece = IngredientView.new()
+		piece.setup(int(stack[first_index + layer]), piece_size)
+		var target := skewer_piece_center(skewer_idx, layer)
+		targets.append(target)
+		piece.position = target + (Vector2(0.0, 130.0) if animate_in else Vector2.ZERO)
+		items_layer.add_child(piece)
+		views.append(piece)
+	piece_views[skewer_idx] = views
+	_refresh_skewer_stick(skewer_idx, count)
+	if not animate_in or count <= 0:
+		return
+	var max_delay := 0.0
+	for layer in count:
+		var v: Node2D = views[layer]
+		var delay := 0.012 * float(layer)
+		max_delay = maxf(max_delay, delay)
+		var tw := v.create_tween()
+		if delay > 0.0:
+			tw.tween_interval(delay)
+		tw.tween_property(v, "position", targets[layer], 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await get_tree().create_timer(max_delay + 0.16).timeout
+
+
+func _ensure_column_supply(skewer_idx: int) -> void:
+	if skewer_idx < 0 or skewer_idx >= piece_views.size():
+		return
+	var views: Array = piece_views[skewer_idx]
+	if not views.is_empty():
+		return
+	if not (skewers_logic[skewer_idx] as Array).is_empty():
+		await _spawn_skewer_chunk(skewer_idx, true)
+	else:
+		_refresh_skewer_stick(skewer_idx, 0)
 
 
 func skewer_piece_center(skewer_idx: int, layer_idx: int) -> Vector2:
@@ -296,6 +371,9 @@ func skewer_top_center(skewer_idx: int) -> Vector2:
 
 
 func belt_slot_center(slot: int) -> Vector2:
+	if belt_view != null and is_instance_valid(belt_view):
+		var local: Vector2 = belt_view.call("slot_local_center", slot)
+		return TABLE_CENTER + local
 	var slots := maxi(1, belt_capacity)
 	var angle := -PI * 0.5 + TAU * float(posmod(slot, slots)) / float(slots)
 	return TABLE_CENTER + Vector2(cos(angle), sin(angle)) * TABLE_RING_R
@@ -421,6 +499,7 @@ func _animate_pick(
 	AudioManager.play("click", 1.06 + 0.03 * float(kind), -6.0)
 	var anim_belt: Array = belt_piece_views.duplicate()
 	anim_belt.append(moved_view)
+	moved_view.set("riding_belt", false)
 
 	# 1. Move the picked piece to its belt slot.
 	var start_pos: Vector2 = moved_view.position
@@ -429,9 +508,10 @@ func _animate_pick(
 	moved_view.z_index = 20
 	moved_view.scale = Vector2(1.08, 1.08)
 	await _arc_tween(moved_view, start_pos, belt_pos, 88.0, 0.12)
-	moved_view.position = belt_pos
+	moved_view.position = belt_slot_center(slot_index)
 	moved_view.scale = Vector2.ONE
 	moved_view.z_index = 0
+	moved_view.set("riding_belt", true)
 
 	# 2. Deliver events in order, sliding belt pieces into customer cards.
 	var display_progress: Array = pre_progress.duplicate()
@@ -450,6 +530,7 @@ func _animate_pick(
 		if flying == null:
 			display_progress[oid] = piece_index + 1
 			continue
+		flying.set("riding_belt", false)
 		var target := flying.position
 		if target_view != null:
 			(target_view as Node2D).call("set_highlighted", false)
@@ -483,13 +564,25 @@ func _animate_pick(
 	for i in belt_piece_views.size():
 		var v = belt_piece_views[i]
 		if v != null and is_instance_valid(v):
+			v.set("riding_belt", false)
 			v.z_index = 0
 			var target_pos := belt_slot_center(i)
 			if (v as Node2D).position.distance_to(target_pos) > 1.0:
 				var tw: Tween = (v as Node2D).create_tween()
 				tw.tween_property(v, "position", target_pos, 0.08).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+				tw.tween_callback(func() -> void:
+					if is_instance_valid(v):
+						v.set("riding_belt", true)
+				)
+			else:
+				v.set("riding_belt", true)
+	# 4. Restock a fresh skewer when the current one is emptied.
+	await _ensure_column_supply(skewer_idx)
 	_sync_order_slots(progress, true)
-	await get_tree().create_timer(0.05).timeout
+	await get_tree().create_timer(0.08).timeout
+	for v in belt_piece_views:
+		if v != null and is_instance_valid(v):
+			v.set("riding_belt", true)
 	busy = false
 	_refresh_highlights()
 	_refresh_progress()

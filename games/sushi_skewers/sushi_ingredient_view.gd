@@ -1,10 +1,21 @@
 class_name SushiIngredientView
 extends Node2D
-## Vector-drawn sushi piece. Six ingredient kinds with distinct colour and
-## pattern: rice, salmon, tuna, egg, avocado, shrimp.
+## Isometric 3D-rendered sushi piece sprites generated with ComfyUI (Flux.2
+## Klein), with a vector-drawn fallback. Six ingredient kinds: rice, salmon,
+## tuna, egg, avocado, shrimp.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
 const Palette := ["#fff3d9", "#ff8a4c", "#ef476f", "#ffd23f", "#52c96a", "#f78fb3"]
+const SPRITE_PATHS := [
+	"res://assets/sushi_skewers/rice.png",
+	"res://assets/sushi_skewers/salmon.png",
+	"res://assets/sushi_skewers/tuna.png",
+	"res://assets/sushi_skewers/egg.png",
+	"res://assets/sushi_skewers/avocado.png",
+	"res://assets/sushi_skewers/shrimp.png",
+]
+
+static var _sprite_cache: Dictionary = {}
 
 var kind := 0
 var piece_size := 72.0
@@ -12,12 +23,28 @@ var color := Color("#fff3d9")
 var next_hint := false
 var served := false
 var glow := false
+var count_badge := 0
+var riding_belt := false
+var texture: Texture2D = null
+
+
+static func sprite_for(p_kind: int) -> Texture2D:
+	var idx := posmod(p_kind, SPRITE_PATHS.size())
+	if _sprite_cache.has(idx):
+		return _sprite_cache[idx]
+	var tex: Texture2D = null
+	var path: String = SPRITE_PATHS[idx]
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_sprite_cache[idx] = tex
+	return tex
 
 
 func setup(p_kind: int, p_size: float) -> void:
 	kind = p_kind
 	piece_size = p_size
 	color = Color(Palette[posmod(kind, Palette.size())])
+	texture = sprite_for(kind)
 	queue_redraw()
 
 
@@ -43,9 +70,28 @@ func set_glow(value: bool) -> void:
 	queue_redraw()
 
 
+func set_count_badge(value: int) -> void:
+	if count_badge == value:
+		return
+	count_badge = value
+	queue_redraw()
+
+
 func _draw() -> void:
 	var s := piece_size
 	var r := s * 0.44
+	if texture != null:
+		Style.fill_ellipse(self, Vector2(0.0, s * 0.42), Vector2(s * 0.34, s * 0.10), Color(0.02, 0.02, 0.10, 0.30))
+		if next_hint or glow:
+			var ring_color := Color("#ffd45e") if next_hint else Color(1.0, 1.0, 1.0, 0.55)
+			draw_circle(Vector2.ZERO, s * 0.62, Color(ring_color.r, ring_color.g, ring_color.b, 0.20))
+			draw_arc(Vector2.ZERO, s * 0.58, 0.0, TAU, 48, ring_color, maxf(2.5, s * 0.05), true)
+		var draw_size := s * 1.12
+		draw_texture_rect(texture, Rect2(-draw_size * 0.5, -draw_size * 0.5, draw_size, draw_size), false)
+		if count_badge > 0:
+			_draw_count_badge(s)
+		return
+
 	Style.fill_ellipse(self, Vector2(0.0, r * 0.86), Vector2(r * 0.82, r * 0.24), Color(0.02, 0.02, 0.10, 0.34))
 
 	if next_hint or glow:
@@ -69,6 +115,29 @@ func _draw() -> void:
 		Color(1.0, 1.0, 1.0, 0.55),
 		Color(1.0, 1.0, 1.0, 0.02),
 		6
+	)
+
+
+func _draw_count_badge(s: float) -> void:
+	var br := s * 0.20
+	var bc := Vector2(s * 0.31, s * 0.30)
+	draw_circle(bc, br + s * 0.028, Color(0.12, 0.07, 0.04, 0.95))
+	draw_circle(bc, br, Color("#2c1b11"))
+	draw_arc(bc, br, 0.0, TAU, 28, Color("#f2c66d"), maxf(1.5, s * 0.032), true)
+	var font := ThemeDB.fallback_font
+	var fs := int(maxf(10.0, s * 0.27))
+	var text := str(count_badge)
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var ascent := font.get_ascent(fs)
+	var descent := font.get_descent(fs)
+	draw_string(
+		font,
+		bc + Vector2(-tw * 0.5, (ascent - descent) * 0.5),
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		fs,
+		Color("#ffe9a8")
 	)
 
 

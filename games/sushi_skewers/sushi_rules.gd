@@ -84,6 +84,25 @@ static func next_need(orders: Array, progress: Array, order_id: int) -> int:
 	return int(recipe[p])
 
 
+## Group a recipe into per-kind quantities for display, e.g. [0, 0, 5]
+## becomes [{kind: 0, count: 2, served: 0}, {kind: 5, count: 1, served: 0}].
+static func group_recipe(recipe: Array, progress: int) -> Array:
+	var groups: Array = []
+	var index_by_kind: Dictionary = {}
+	var p := clampi(progress, 0, recipe.size())
+	for i in recipe.size():
+		var kind := int(recipe[i])
+		var gi := int(index_by_kind.get(kind, -1))
+		if gi < 0:
+			gi = groups.size()
+			index_by_kind[kind] = gi
+			groups.append({"kind": kind, "count": 0, "served": 0})
+		groups[gi]["count"] = int(groups[gi]["count"]) + 1
+		if i < p:
+			groups[gi]["served"] = int(groups[gi]["served"]) + 1
+	return groups
+
+
 ## True while the belt has room and at least one skewer still has a piece.
 static func has_any_action(skewers: Array, belt: Array, belt_capacity: int) -> bool:
 	return belt.size() < belt_capacity and remaining_pieces(skewers) > 0
