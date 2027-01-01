@@ -60,3 +60,44 @@ static func bottom_colors(columns: Array) -> Array[int]:
 		if not stack.is_empty():
 			out.append(int(stack[0]))
 	return out
+
+
+## Board helpers (bitmask `present_bits` over row-major bucket ids).
+## Only the topmost remaining bucket of each column is selectable; when a bucket
+## is sent, the column compacts upward so the next one becomes part of the top row.
+
+static func is_top_bucket(present_bits: int, idx: int, grid_cols: int, _grid_rows: int) -> bool:
+	var x := idx % grid_cols
+	var y := idx / grid_cols
+	for row in y:
+		if (present_bits & (1 << (row * grid_cols + x))) != 0:
+			return false
+	return true
+
+
+static func top_bucket_in_column(present_bits: int, col: int, grid_cols: int, grid_rows: int) -> int:
+	for row in grid_rows:
+		var idx := row * grid_cols + col
+		if (present_bits & (1 << idx)) != 0:
+			return idx
+	return -1
+
+
+static func unlock_targets(present_bits: int, idx: int, grid_cols: int, grid_rows: int) -> Array[int]:
+	var out: Array[int] = []
+	var x := idx % grid_cols
+	var y := idx / grid_cols
+	if x > 0:
+		var nb := top_bucket_in_column(present_bits, x - 1, grid_cols, grid_rows)
+		if nb >= 0:
+			out.append(nb)
+	if x < grid_cols - 1:
+		var nb := top_bucket_in_column(present_bits, x + 1, grid_cols, grid_rows)
+		if nb >= 0:
+			out.append(nb)
+	for row in range(y + 1, grid_rows):
+		var nb := row * grid_cols + x
+		if (present_bits & (1 << nb)) != 0:
+			out.append(nb)
+			break
+	return out

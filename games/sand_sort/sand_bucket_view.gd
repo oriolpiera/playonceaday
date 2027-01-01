@@ -1,8 +1,18 @@
 class_name SandBucketView
 extends Node2D
-## Glossy bucket with a sand fill gauge, or a padlock when locked.
+## Glossy bucket: ComfyUI sand sprite per palette colour (vector fallback), count gauge or padlock.
 
 const Style := preload("res://scripts/ui/arcade_style.gd")
+
+const SPRITE_PATHS := {
+	"#ff5d73": "res://assets/sand_sort/bucket_red.png",
+	"#ffc531": "res://assets/sand_sort/bucket_yellow.png",
+	"#22d39a": "res://assets/sand_sort/bucket_green.png",
+	"#3d9bff": "res://assets/sand_sort/bucket_blue.png",
+	"#a56bff": "res://assets/sand_sort/bucket_violet.png",
+}
+
+static var _sprite_cache: Dictionary = {}
 
 var color_hex := "#ff5d73"
 var color := Color("#ff5d73")
@@ -10,6 +20,7 @@ var capacity := 3
 var collected := 0
 var locked := false
 var bucket_size := 120.0
+var _sprite: Texture2D
 var _shaking := false
 
 
@@ -20,7 +31,19 @@ func setup(hex: String, cap: int, size: float, is_locked: bool) -> void:
 	collected = 0
 	locked = is_locked
 	bucket_size = size
+	_sprite = _sprite_for(color_hex)
 	queue_redraw()
+
+
+static func _sprite_for(hex: String) -> Texture2D:
+	if _sprite_cache.has(hex):
+		return _sprite_cache[hex]
+	var path: String = SPRITE_PATHS.get(hex, "")
+	var tex: Texture2D = null
+	if path != "" and ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_sprite_cache[hex] = tex
+	return tex
 
 
 func set_collected(v: int) -> void:
@@ -46,6 +69,28 @@ func shake() -> void:
 
 
 func _draw() -> void:
+	if _sprite != null:
+		_draw_sprite()
+	else:
+		_draw_vector()
+	_draw_overlay()
+
+
+func _draw_sprite() -> void:
+	var w := bucket_size
+	var h := bucket_size
+	var draw_size := w * 1.42
+	var rect := Rect2(-draw_size * 0.5, -draw_size * 0.5, draw_size, draw_size)
+	var tint := Color(1, 1, 1, 1)
+	if locked:
+		tint = Color(0.52, 0.58, 0.78, 0.92)
+	else:
+		var frac := clampf(float(collected) / float(maxi(capacity, 1)), 0.0, 1.0)
+		tint = Color(0.78, 0.80, 0.88, 1.0).lerp(Color(1, 1, 1, 1), 0.35 + 0.65 * frac)
+	draw_texture_rect(_sprite, rect, false, tint)
+
+
+func _draw_vector() -> void:
 	var w := bucket_size
 	var h := bucket_size
 	var top_w := w * 0.86
@@ -86,7 +131,8 @@ func _draw() -> void:
 			Vector2(half_at_fill, yfill), Vector2(-half_at_fill, yfill),
 		])
 		Style.gradient_polygon(self, fill_poly, color.lightened(0.26), color.darkened(0.16))
-		draw_line(Vector2(-half_at_fill, yfill), Vector2(half_at_fill, yfill), Color(1, 1, 1, 0.35), maxf(2.0, h * 0.018), true)
+		_draw_sand_surface(inner_top, inner_bot, inner_top_w, inner_bot_w, yfill, h, w)
+		draw_line(Vector2(-half_at_fill, yfill), Vector2(half_at_fill, yfill), Color(1, 1, 1, 0.28), maxf(1.5, h * 0.012), true)
 
 	# Inner gloss streak.
 	var gx_top := -inner_top_w * 0.34
@@ -101,6 +147,10 @@ func _draw() -> void:
 	Style.gradient_round_rect(self, rim_rect.grow(-2.5), rim_h * 0.5 - 2.0, rim_top, rim_bot, 6)
 	Style.gradient_round_rect(self, Rect2(rim_rect.position.x + rim_rect.size.x * 0.16, rim_rect.position.y + 3.0, rim_rect.size.x * 0.68, rim_h * 0.28), rim_h * 0.14, Color(1, 1, 1, 0.36), Color(1, 1, 1, 0.0), 4)
 
+
+func _draw_overlay() -> void:
+	var w := bucket_size
+	var h := bucket_size
 	if locked:
 		# Padlock icon.
 		var lock_c := Vector2(0.0, h * 0.05)
@@ -112,11 +162,31 @@ func _draw() -> void:
 		Style.gradient_round_rect(self, body_rect.grow(-2.5), w * 0.045, Color("#c8d5f5"), Color("#8493c2"), 6)
 		draw_circle(Vector2(lock_c.x, lock_c.y + h * 0.035), w * 0.034, Color("#10173a"))
 		draw_rect(Rect2(lock_c.x - w * 0.016, lock_c.y + h * 0.035, w * 0.032, h * 0.065), Color("#10173a"))
-	else:
-		var font := ThemeDB.fallback_font
-		var fs := int(maxf(18.0, w * 0.27))
-		var text := "%d/%d" % [collected, capacity]
-		var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		var pos := Vector2(-ts.x * 0.5, ts.y * 0.32 - h * 0.01)
-		draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Style.HUD_OUTLINE)
-		draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffffff"))
+		return
+	var font := ThemeDB.fallback_font
+	var text := "%d/%d" % [collected, capacity]
+	var fs := int(maxf(15.0, w * (0.25 if text.length() <= 3 else 0.19)))
+	var ts := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var pos := Vector2(-ts.x * 0.5, ts.y * 0.32 + h * (0.16 if _sprite != null else -0.01))
+	draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, Style.HUD_OUTLINE)
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#ffffff"))
+
+
+func _draw_sand_surface(inner_top: float, inner_bot: float, top_w: float, bot_w: float, yfill: float, h: float, w: float) -> void:
+	# Pixel-dithered sand top inside the bucket fill so the gauge reads as grains.
+	var px := maxf(3.0, w * 0.06)
+	var span_rows := maxi(1, int(minf((inner_bot - yfill) / px, 3.0)))
+	for row in span_rows:
+		var y := yfill + float(row) * px
+		var t := clampf((y - inner_top) / maxf(inner_bot - inner_top, 1.0), 0.0, 1.0)
+		var half_w := lerpf(top_w * 0.5, bot_w * 0.5, t) - px
+		var cols_n := int(maxf(0.0, (half_w * 2.0) / px))
+		for c in cols_n:
+			var checker := (c + row * 2) % 3
+			if checker == 1:
+				continue
+			var x := -half_w + float(c) * px + float(row % 2) * px * 0.5
+			if x + px > half_w:
+				continue
+			var shade := color.lightened(0.38 - float(row) * 0.10) if (c + row) % 2 == 0 else color.darkened(0.12 + float(row) * 0.08)
+			draw_rect(Rect2(x, y, px + 0.4, px + 0.4), shade)

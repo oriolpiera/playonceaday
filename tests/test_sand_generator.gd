@@ -68,6 +68,17 @@ func test_rules() -> void:
 	check(events4.size() == 2, "0-bucket then parked 1-bucket both collect (got %d)" % events4.size())
 	check(Rules.columns_empty(cols3) and conv3.is_empty(), "column emptied and both buckets removed")
 
+	# board gating: only the topmost remaining bucket of each column is selectable
+	var present := 0b111111  # 2 cols x 3 rows
+	check(Rules.is_top_bucket(present, 0, 2, 3) and Rules.is_top_bucket(present, 1, 2, 3), "top row selectable")
+	check(not Rules.is_top_bucket(present, 2, 2, 3), "row 2 not selectable")
+	var targets := Rules.unlock_targets(present, 0, 2, 3)
+	check(targets.has(1) and targets.has(2) and targets.size() == 2, "top bucket unlocks right + below")
+	present &= ~(1 << 0)
+	check(Rules.is_top_bucket(present, 2, 2, 3), "bucket below rises into the top row")
+	var targets2 := Rules.unlock_targets(present, 1, 2, 3)
+	check(targets2.has(0) == false and targets2.has(3) and targets2.has(2), "unlock targets follow compacted columns")
+
 
 func test_determinism() -> void:
 	print("== sand determinism ==")
@@ -84,21 +95,33 @@ func test_determinism() -> void:
 func test_invariants() -> void:
 	print("== sand invariants ==")
 	var expect := {
-		1: {"colors": 2, "cap": 3, "buckets": 4, "cols": 4},
-		2: {"colors": 3, "cap": 3, "buckets": 6, "cols": 5},
-		3: {"colors": 3, "cap": 4, "buckets": 9, "cols": 6},
-		4: {"colors": 4, "cap": 4, "buckets": 12, "cols": 7},
-		5: {"colors": 4, "cap": 5, "buckets": 12, "cols": 7},
-		6: {"colors": 5, "cap": 4, "buckets": 15, "cols": 8},
+		1: {"colors": 2, "buckets": 4},
+		2: {"colors": 3, "buckets": 6},
+		3: {"colors": 3, "buckets": 9},
+		4: {"colors": 4, "buckets": 12},
+		5: {"colors": 4, "buckets": 12},
+		6: {"colors": 5, "buckets": 15},
 	}
 	for d in range(1, 7):
 		var lvl := Gen.generate(4242, d)
 		var e: Dictionary = expect[d]
 		check(str(lvl["game"]) == "sand_sort", "game id")
 		check(int(lvl["colors"]) == int(e["colors"]), "d=%d colors" % d)
-		check(int(lvl["bucket_capacity"]) == int(e["cap"]), "d=%d capacity" % d)
 		check((lvl["buckets"] as Array).size() == int(e["buckets"]), "d=%d bucket count" % d)
-		check((lvl["columns"] as Array).size() == int(e["cols"]), "d=%d columns" % d)
+		check((lvl["columns"] as Array).size() == 30, "d=%d picture width 30" % d)
+		var total_pixels := 0
+		for col in lvl["columns"]:
+			check((col as Array).size() == 30, "d=%d picture height 30" % d)
+			total_pixels += (col as Array).size()
+		check(total_pixels == 900, "d=%d artwork matrix 30x30 (got %d)" % [d, total_pixels])
+		var capacities: Array = lvl["color_capacities"]
+		check(capacities.size() == int(e["colors"]), "d=%d color_capacities size" % d)
+		var cap_total := 0
+		for cap in capacities:
+			check(int(cap) >= 1, "d=%d positive colour capacity" % d)
+			cap_total += int(cap)
+		var dp := Gen.difficulty_params(d)
+		check(cap_total * int(dp["per_color"]) == 900, "d=%d capacities cover the whole 30x30 picture" % d)
 		check((lvl["solution"] as Array).size() == int(e["buckets"]), "d=%d solution length" % d)
 		check(int(lvl["conveyor_capacity"]) == 5, "d=%d conveyor capacity" % d)
 		var res := Validator.validate(lvl)

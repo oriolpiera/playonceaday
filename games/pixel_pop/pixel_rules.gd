@@ -7,68 +7,81 @@ extends RefCounted
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 
-## Cell is exposed if it touches the outside through empty space:
-## border cells always, interior cells touching an empty cell connected to the border.
+## A pixel is exposed when the ball can see it from one of the four board edges
+## along a straight row or column ray: no other pixel of any colour may sit in
+## front of it on that ray. This means "visible from the edge" (topmost/bottommost
+## of each column, leftmost/rightmost of each row), not connectivity through
+## winding empty corridors.
 static func compute_exposed(colors: PackedInt32Array, size: int) -> PackedByteArray:
 	var n := size
 	var m := n * n
-	var out_empty := PackedByteArray()
-	out_empty.resize(m)
-	var queue: Array[int] = []
-	for i in m:
-		if colors[i] != -1:
-			continue
-		var x := i % n
-		var y := i / n
-		if x == 0 or y == 0 or x == n - 1 or y == n - 1:
-			out_empty[i] = 1
-			queue.append(i)
-	var head := 0
-	while head < queue.size():
-		var cur: int = queue[head]
-		head += 1
-		var cx := cur % n
-		var cy := cur / n
-		for d in 4:
-			var dirv: Vector2i = DIRS[d]
-			var nx: int = cx + dirv.x
-			var ny: int = cy + dirv.y
-			if nx < 0 or ny < 0 or nx >= n or ny >= n:
-				continue
-			var nb: int = ny * n + nx
-			if colors[nb] == -1 and out_empty[nb] == 0:
-				out_empty[nb] = 1
-				queue.append(nb)
-
 	var exposed := PackedByteArray()
 	exposed.resize(m)
-	for i in m:
-		if colors[i] == -1:
-			continue
-		var x := i % n
-		var y := i / n
-		if x == 0 or y == 0 or x == n - 1 or y == n - 1:
-			exposed[i] = 1
-			continue
-		for d in 4:
-			var dirv: Vector2i = DIRS[d]
-			var nb: int = (y + dirv.y) * n + (x + dirv.x)
-			if colors[nb] == -1 and out_empty[nb] == 1:
-				exposed[i] = 1
+	for x in n:
+		for y in n:
+			var idx := y * n + x
+			if colors[idx] != -1:
+				exposed[idx] = 1
+				break
+		for y in range(n - 1, -1, -1):
+			var idx := y * n + x
+			if colors[idx] != -1:
+				exposed[idx] = 1
+				break
+	for y in n:
+		var row := y * n
+		for x in n:
+			if colors[row + x] != -1:
+				exposed[row + x] = 1
+				break
+		for x in range(n - 1, -1, -1):
+			if colors[row + x] != -1:
+				exposed[row + x] = 1
 				break
 	return exposed
 
 
-## One shooter lap: shoot matching exposed pixels in scan order until ammo is gone
+## After destroying one pixel, only the topmost/bottommost of its column and the
+## leftmost/rightmost of its row can become newly visible.
+static func _refresh_visible(target: int, colors: PackedInt32Array, exposed: PackedByteArray, n: int) -> void:
+	var tx := target % n
+	var ty := target / n
+	for y in n:
+		var idx := y * n + tx
+		if colors[idx] != -1:
+			exposed[idx] = 1
+			break
+	for y in range(n - 1, -1, -1):
+		var idx := y * n + tx
+		if colors[idx] != -1:
+			exposed[idx] = 1
+			break
+	var row := ty * n
+	for x in range(n):
+		var idx := row + x
+		if colors[idx] != -1:
+			exposed[idx] = 1
+			break
+	for x in range(n - 1, -1, -1):
+		var idx := row + x
+		if colors[idx] != -1:
+			exposed[idx] = 1
+			break
+
+
+## One shooter lap: shoot matching visible pixels in scan order until ammo is gone
 ## or no exposed pixel of that colour remains. Mutates colors/hp arrays.
+## Exposure is maintained incrementally as pixels are destroyed.
 ## Returns { hits: [{cell, hp_after, destroyed}], ammo_left }.
 static func simulate_lap(colors: PackedInt32Array, hp: PackedInt32Array, size: int, color: int, ammo: int) -> Dictionary:
 	var n := size
 	var m := n * n
 	var hits: Array = []
 	var left := ammo
+	if left <= 0:
+		return {"hits": hits, "ammo_left": left}
+	var exposed := compute_exposed(colors, n)
 	while left > 0:
-		var exposed := compute_exposed(colors, n)
 		var target := -1
 		for i in m:
 			if colors[i] == color and exposed[i] == 1:
@@ -82,7 +95,9 @@ static func simulate_lap(colors: PackedInt32Array, hp: PackedInt32Array, size: i
 		if hp[target] <= 0:
 			hp[target] = 0
 			colors[target] = -1
+			exposed[target] = 0
 			destroyed = true
+			_refresh_visible(target, colors, exposed, n)
 		hits.append({"cell": target, "hp_after": hp[target], "destroyed": destroyed})
 	return {"hits": hits, "ammo_left": left}
 

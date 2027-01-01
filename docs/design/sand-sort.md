@@ -7,11 +7,15 @@ is turn-based and deterministic (no real-time belt, no per-grain physics).
 
 ## 1. Rules (exact)
 
-1. **Artwork**: `columns` of coloured sand blocks. Each column is a bottom -> top stack;
-   only the bottom block of each column is accessible. Block counts per colour equal the
-   total capacity of that colour's buckets.
-2. **Board buckets**: `grid_cols x grid_rows` buckets `{color, locked}`. A locked bucket cannot
-   be sent; sending a bucket unlocks its orthogonal neighbours (becomes bright, padlock off).
+1. **Artwork**: a 30x30 pixel-art picture (`columns` of 30 pixels, bottom -> top colour
+   stacks). Only the bottom pixel of each column is accessible. Block counts per colour
+   equal the total fill of that colour's buckets: each picture colour count is a multiple
+   of 6, and `color_capacities[c] = pixels_of_colour[c] / per_color`.
+2. **Board buckets**: `grid_cols x grid_rows` buckets `{color, locked}`. Only the
+   **top row** is selectable: each column compacts upward when a bucket is sent, so its
+   next bucket slides into the top row. A locked bucket cannot be sent; sending a bucket
+   unlocks its current orthogonal neighbours (top-row left/right and the bucket directly
+   below, which rises into the freed slot).
 3. **Conveyor**: ordered list of at most `conveyor_capacity = 5` buckets.
 4. **Send**: tap a face-up bucket -> it moves to the conveyor (needs a free slot) and the
    conveyor resolves automatically.
@@ -34,8 +38,10 @@ is turn-based and deterministic (no real-time belt, no per-grain physics).
   "seed": 1201531069,
   "difficulty": 3,
   "colors": 3,
-  "bucket_capacity": 4,
+  "per_color": 3,
+  "color_capacities": [126, 35, 100],
   "conveyor_capacity": 5,
+  "picture": "flower_field_30",
   "columns": [[0, 2, 1, ...], [1, 0, ...], ...],
   "grid_cols": 3,
   "grid_rows": 3,
@@ -44,42 +50,72 @@ is turn-based and deterministic (no real-time belt, no per-grain physics).
 }
 ```
 
-- `columns[w]`: colour indices bottom -> top.
+- `columns[w]`: colour indices bottom -> top (30 columns, each 30 pixels tall).
+- `picture`: name of the 30x30 sand artwork matrix in `sand_pictures.gd`.
+- `color_capacities[c]`: fill needed by each bucket of colour `c` (legacy levels may use a
+  uniform `bucket_capacity` instead).
 - `buckets[i]`: board cell `y * grid_cols + x`.
 - `solution`: bucket indices in send order (a valid playthrough).
 
 ## 3. Generation (seeded, deterministic, solver-verified)
 
 `games/sand_sort/sand_generator.gd`:
-1. Shuffle the block colour multiset (`per_color * capacity` blocks per colour) into
-   `columns` random stacks with bounded heights (each column starts with 1 block, the rest
-   distributed randomly up to `ceil(total/columns)+3`).
-2. Shuffle bucket colours (`per_color` per colour) onto the bucket grid; lock a fraction
+1. `SandPictures.pick(seed, colors)` chooses a curated 30x30 pixel-art picture using the
+   first `colors` palette entries (2–5 colours). Every colour count is a multiple of 6.
+2. The picture matrix becomes 30 columns (bottom -> top); bucket capacity per colour is
+   `pixels_of_colour / per_color`, so every bucket fills exactly and the whole picture drains.
+3. Shuffle bucket colours (`per_color` per colour) onto the bucket grid; lock a fraction
    (`locked_fraction`) of cells, always leaving at least one unlocked.
-3. `SandSolver.solve` (DFS, node-limited, memoised on state key) searches for a send order
-   that respects locks and never clogs the conveyor; move ordering prefers buckets whose
-   colour is currently accessible. If no order is found the candidate is re-rolled
-   (phase 2 drops locks as a fallback). Generation takes ~0-2 ms per level.
-4. `solution` = found order. `SandValidator` checks schema, colour totals, lock legality,
-   conveyor capacity and replays `solution` to full completion.
+4. `SandSolver.solve` (DFS, node-limited, memoised on state key) searches for a send order
+   that only picks top-row buckets, respects locks and never clogs the conveyor; move
+   ordering prefers buckets whose colour is currently accessible. If no order is found the
+   candidate is re-rolled (phase 2 drops locks as a fallback).
+5. `solution` = found order. `SandValidator` checks schema, colour totals, per-colour
+   capacities, lock legality, conveyor capacity and replays `solution` to full completion.
 
-| d | colours | cap | buckets | grid | columns | locked | blocks |
-|---:|---:|---:|---:|---|---:|---:|---:|
-| 1 | 2 | 3 | 4 | 2x2 | 4 | 25% | 12 |
-| 2 | 3 | 3 | 6 | 3x2 | 5 | 33% | 18 |
-| 3 | 3 | 4 | 9 | 3x3 | 6 | 33% | 36 |
-| 4 | 4 | 4 | 12 | 4x3 | 7 | 33% (daily + practice default) | 48 |
-| 5 | 4 | 5 | 12 | 4x3 | 7 | 45% | 60 |
-| 6 | 5 | 4 | 15 | 5x3 | 8 | 45% | 60 |
+| d | colours | per colour | buckets | grid | picture | locked |
+|---:|---:|---:|---:|---|---|---:|
+| 1 | 2 | 2 | 4 | 2x2 | 30x30 | 25% |
+| 2 | 3 | 2 | 6 | 3x2 | 30x30 | 33% |
+| 3 | 3 | 3 | 9 | 3x3 | 30x30 | 33% |
+| 4 | 4 | 3 | 12 | 4x3 | 30x30 | 33% (daily + practice default) |
+| 5 | 4 | 3 | 12 | 4x3 | 30x30 | 45% |
+| 6 | 5 | 3 | 15 | 5x3 | 30x30 | 45% |
+
+## 3.5 Visual rendering (granular mosaic)
+
+The puzzle logic stays pixel-based; the artwork is a 30x30 sand drawing (minimum 25x25
+for every level, low levels included).
+- `sand_pictures.gd` holds hand-drawn 30x30 picture matrices: `sunset_sea_30`,
+  `flower_power_30` (2 colours), `flower_field_30`, `watermelon_picnic_30` (3),
+  `beach_day_30`, `sailboat_30` (4), `crab_beach_30`, `jellyfish_sea_30` (5).
+- `sand_art_view.gd` renders every logic pixel as a 6x6 mosaic of sand grains (30x30
+  pixels -> 180x180 grains, no gaps between grains) with per-grain shade ramps, mineral
+  flecks and a light/dark bevel. `_animate_send` redraws the matrix and emits an aggregated
+  grain shower from the affected columns into the receiving bucket.
+- `sand_grain.gd` is a tiny square pixel grain.
+- `sand_bucket_view.gd` loads the ComfyUI bucket sprites (one per palette colour,
+  transparent PNG) and overlays the count/padlock; it keeps the dithered vector
+  bucket as fallback if a sprite is missing. The Sand Sort screen uses a
+  beach-coloured backdrop (`ArcadeBackdrop.use_beach_field` →
+  `ArcadeStyle.beach_field`) while the rest of the app keeps its indigo background.
 
 ## 4. Files & verification
 
-- `sand_rules.gd` (full_resolve, columns_empty, bottom_colors) — pure.
+- `sand_rules.gd` (full_resolve, columns_empty, bottom_colors, top-row board helpers) — pure.
+- `sand_pictures.gd` (curated 30x30 artwork matrices) — pure.
 - `sand_solver.gd` (DFS with memo + node limit) — pure.
 - `sand_generator.gd`, `sand_validator.gd` — pure.
-- `sand_block_view.gd`, `sand_bucket_view.gd`, `sand_grain.gd`, `sand_sort_game.gd` — views/controller.
-- `tests/test_sand_generator.gd`: rules (round-robin, blocked sand, leftovers), determinism,
-  invariants, validator negatives, 150-seed sweep, 50-date daily sweep.
+- `sand_art_view.gd`, `sand_bucket_view.gd` (ComfyUI sprites in
+  `assets/sand_sort/bucket_red.png`, `bucket_yellow.png`, `bucket_green.png`,
+  `bucket_blue.png`, `bucket_violet.png`, generated locally with Flux.2 Klein +
+  BiRefNet alpha, vector fallback), `sand_grain.gd`, `sand_sort_game.gd` —
+  views/controller. The Sand Sort screen uses a beach-coloured backdrop
+  (`ArcadeBackdrop.use_beach_field` → `ArcadeStyle.beach_field`) while the rest of the app
+  keeps its indigo background.
+- `tests/test_sand_generator.gd`: rules (round-robin, blocked sand, leftovers, top-row
+  gating), determinism, 30x30 artwork + per-colour capacities, validator negatives,
+  180-seed sweep, 50-date daily sweep.
 - `tests/smoke_sand_game.tscn`: daily solution playthrough, locked tap rejected, adjacency
   unlock + win on tiny level, stuck when conveyor clogs, practice run.
 - Locked seed: `sand_sort` 2026-12-28 -> `1201531069`.

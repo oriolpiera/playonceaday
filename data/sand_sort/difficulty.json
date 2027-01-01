@@ -3,11 +3,11 @@
   "daily_difficulty": 4,
   "conveyor_capacity": 5,
   "difficulties": [
-    { "level": 1, "colors": 2, "capacity": 3, "per_color": 2, "grid_cols": 2, "grid_rows": 2, "locked_fraction": 0.25, "columns": 4 },
-    { "level": 2, "colors": 3, "capacity": 3, "per_color": 2, "grid_cols": 3, "grid_rows": 2, "locked_fraction": 0.3333, "columns": 5 },
-    { "level": 3, "colors": 3, "capacity": 4, "per_color": 3, "grid_cols": 3, "grid_rows": 3, "locked_fraction": 0.3333, "columns": 6 },
-    { "level": 4, "colors": 4, "capacity": 4, "per_color": 3, "grid_cols": 4, "grid_rows": 3, "locked_fraction": 0.3333, "columns": 7 },
-    { "level": 5, "colors": 4, "capacity": 5, "per_color": 3, "grid_cols": 4, "grid_rows": 3, "locked_fraction": 0.45, "columns": 7 },
-    { "level": 6, "colors": 5, "capacity": 4, "per_color": 3, "grid_cols": 5, "grid_rows": 3, "locked_fraction": 0.45, "columns": 8 }
+    { "level": 1, "colors": 2, "per_color": 2, "grid_cols": 2, "grid_rows": 2, "locked_fraction": 0.25 },
+    { "level": 2, "colors": 3, "per_color": 2, "grid_cols": 3, "grid_rows": 2, "locked_fraction": 0.3333 },
+    { "level": 3, "colors": 3, "per_color": 3, "grid_cols": 3, "grid_rows": 3, "locked_fraction": 0.3333 },
+    { "level": 4, "colors": 4, "per_color": 3, "grid_cols": 4, "grid_rows": 3, "locked_fraction": 0.3333 },
+    { "level": 5, "colors": 4, "per_color": 3, "grid_cols": 4, "grid_rows": 3, "locked_fraction": 0.45 },
+    { "level": 6, "colors": 5, "per_color": 3, "grid_cols": 5, "grid_rows": 3, "locked_fraction": 0.45 }
   ]
 }

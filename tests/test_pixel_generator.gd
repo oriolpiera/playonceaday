@@ -65,6 +65,26 @@ func test_exposure() -> void:
 	check(exp[7] == 0 and exp[11] == 0 and exp[13] == 0 and exp[17] == 0, "cubes around a sealed hole stay shielded")
 	check(exp[0] == 1 and exp[24] == 1 and exp[12] == 0, "outer border exposed")
 
+	# line of sight from the edge: an empty corridor that turns a corner does not
+	# expose a pixel hidden behind another colour on its own row/column
+	var tunnel := PackedInt32Array()
+	tunnel.resize(25)
+	for i in 25:
+		tunnel[i] = 0
+	tunnel[2] = -1
+	tunnel[7] = -1
+	tunnel[12] = -1
+	tunnel[13] = 1
+	exp = Rules.compute_exposed(tunnel, 5)
+	check(exp[13] == 0, "pixel behind another colour is not visible around a corner")
+	check(exp[12] == 0 and exp[2] == 0, "empty cells have no exposure flag")
+	# open a straight path to cell 13 from the right edge: now it becomes visible
+	tunnel[14] = -1
+	tunnel[19] = -1
+	tunnel[24] = -1
+	exp = Rules.compute_exposed(tunnel, 5)
+	check(exp[13] == 1, "pixel is visible once a straight path to the edge opens")
+
 	# lap: shooter stops when no exposed pixel of its colour
 	var board_c := PackedInt32Array([0, 1, 0, 1, 0, 1, 0, 1, 0])
 	var board_h := PackedInt32Array([1, 1, 1, 1, 1, 1, 1, 1, 1])

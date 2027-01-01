@@ -5,7 +5,7 @@ const Gen := preload("res://games/sand_sort/sand_generator.gd")
 const Rules := preload("res://games/sand_sort/sand_rules.gd")
 const Daily := preload("res://core/daily_seed.gd")
 const BucketView := preload("res://games/sand_sort/sand_bucket_view.gd")
-const BlockView := preload("res://games/sand_sort/sand_block_view.gd")
+const ArtView := preload("res://games/sand_sort/sand_art_view.gd")
 const GrainView := preload("res://games/sand_sort/sand_grain.gd")
 const Juice := preload("res://scripts/fx/juice.gd")
 const WinOverlay := preload("res://scripts/ui/win_overlay.gd")
@@ -37,7 +37,7 @@ var date_string := ""
 var difficulty := 3
 var seed_value := 0
 var color_count := 3
-var capacity := 4
+var color_capacities: Array[int] = []
 var conveyor_cap := 5
 var grid_cols := 3
 var grid_rows := 3
@@ -66,7 +66,7 @@ var fx_layer: Node2D
 var ui_layer: CanvasLayer
 var time_label: Label
 var progress_label: Label
-var block_views: Array = []       # per column: Array[SandBlockView] bottom -> top
+var art_view: Node2D
 var bucket_views: Array = []      # per bucket index: SandBucketView (or null when gone)
 var cell_size := 80.0
 var art_x0 := 0.0
@@ -109,7 +109,14 @@ func _prepare_level() -> void:
 	else:
 		level = Gen.generate(seed_value, difficulty)
 	color_count = int(level["colors"])
-	capacity = int(level["bucket_capacity"])
+	color_capacities.clear()
+	if level.has("color_capacities"):
+		for cap in level["color_capacities"]:
+			color_capacities.append(int(cap))
+	else:
+		var uniform := int(level.get("bucket_capacity", 1))
+		for c in color_count:
+			color_capacities.append(uniform)
 	conveyor_cap = int(level["conveyor_capacity"])
 	grid_cols = int(level["grid_cols"])
 	grid_rows = int(level["grid_rows"])
@@ -147,6 +154,7 @@ func _build_scene() -> void:
 		slot_rects.append(Rect2(c - Vector2(ps, ps) * 0.5, Vector2(ps, ps)))
 
 	var backdrop = Backdrop.new()
+	backdrop.use_beach_field = true
 	backdrop.frame_rect = Rect2(28.0, 248.0, 1024.0, 960.0)
 	backdrop.frame_radius = 56.0
 	backdrop.tray_rect = Rect2(CONV_X, CONV_Y, CONV_W, CONV_H)
@@ -176,7 +184,11 @@ func _build_scene() -> void:
 	ui_layer.add_child(time_label)
 	progress_label = Style.make_progress("")
 	ui_layer.add_child(progress_label)
-	ui_layer.add_child(Style.make_hint("Tap a bright bucket to send it to the conveyor"))
+	var hint := Style.make_hint("Tap a bright bucket in the top row to send it to the conveyor")
+	hint.add_theme_color_override("font_color", Color("#5a3d1c"))
+	hint.add_theme_constant_override("outline_size", 4)
+	hint.add_theme_color_override("font_outline_color", Color("#fbe8bd"))
+	ui_layer.add_child(hint)
 
 
 func _build_board() -> void:
@@ -187,27 +199,25 @@ func _build_board() -> void:
 	cell_size = minf(cell_size, ART_MAX_CELL)
 	art_x0 = BOARD.x * 0.5 - float(col_count) * cell_size * 0.5
 
-	block_views.clear()
-	for w in col_count:
-		var stack: Array = columns_logic[w]
-		var col_views: Array = []
-		for j in stack.size():
-			var color_idx := int(stack[j])
-			var bview: SandBlockView = BlockView.new()
-			bview.setup(Gen.PALETTE[color_idx], cell_size)
-			bview.position = column_block_pos(w, j)
-			blocks_layer.add_child(bview)
-			col_views.append(bview)
-		block_views.append(col_views)
+	art_view = ArtView.new()
+	art_view.setup(columns_logic, col_count, cell_size, art_x0, ART_BASELINE, int(level.get("seed", 0)))
+	blocks_layer.add_child(art_view)
 
 	bucket_views.clear()
 	for idx in total_buckets:
 		var b: Dictionary = buckets_def[idx]
+		var bcolor := int(b["color"])
 		var view: SandBucketView = BucketView.new()
-		view.setup(Gen.PALETTE[int(b["color"])], capacity, board_bucket_size, bool(b.get("locked", false)))
+		view.setup(Gen.PALETTE[bcolor], _capacity_for(bcolor), board_bucket_size, bool(b.get("locked", false)))
 		view.position = board_bucket_pos(idx)
 		items_layer.add_child(view)
 		bucket_views.append(view)
+
+
+func _capacity_for(color: int) -> int:
+	if color >= 0 and color < color_capacities.size():
+		return color_capacities[color]
+	return 1
 
 
 func _process(_delta: float) -> void:
@@ -225,9 +235,31 @@ func column_block_pos(col: int, level_idx: int) -> Vector2:
 	return Vector2(art_x0 + (float(col) + 0.5) * cell_size, ART_BASELINE - (float(level_idx) + 0.5) * cell_size)
 
 
+func _bucket_current_row(idx: int) -> int:
+	var x := idx % grid_cols
+	var row := idx / grid_cols
+	var r := 0
+	for y in row:
+		if board_present[y * grid_cols + x]:
+			r += 1
+	return r
+
+
+func _is_top_row(idx: int) -> bool:
+	return _bucket_current_row(idx) == 0
+
+
+func _present_bits() -> int:
+	var bits := 0
+	for i in total_buckets:
+		if board_present[i]:
+			bits |= 1 << i
+	return bits
+
+
 func board_bucket_pos(idx: int) -> Vector2:
 	var x := idx % grid_cols
-	var y := idx / grid_cols
+	var y := _bucket_current_row(idx)
 	var step := board_bucket_size + BOARD_GAP
 	return board_origin + Vector2((float(x) + 0.5) * step - BOARD_GAP * 0.5, (float(y) + 0.5) * step - BOARD_GAP * 0.5)
 
@@ -235,21 +267,6 @@ func board_bucket_pos(idx: int) -> Vector2:
 func conveyor_slot_center(slot: int) -> Vector2:
 	var slot_w := CONV_W / float(conveyor_cap)
 	return Vector2(CONV_X + (float(slot) + 0.5) * slot_w, CONV_Y + CONV_H * 0.5)
-
-
-func _neighbors(idx: int) -> Array[int]:
-	var out: Array[int] = []
-	var x := idx % grid_cols
-	var y := idx / grid_cols
-	if x > 0:
-		out.append(idx - 1)
-	if x < grid_cols - 1:
-		out.append(idx + 1)
-	if y > 0:
-		out.append(idx - grid_cols)
-	if y < grid_rows - 1:
-		out.append(idx + grid_cols)
-	return out
 
 
 # --- input -----------------------------------------------------------------
@@ -290,6 +307,11 @@ func _try_send_bucket(idx: int) -> bool:
 	if idx < 0 or idx >= total_buckets or not board_present[idx]:
 		return false
 	var view: SandBucketView = bucket_views[idx]
+	if not _is_top_row(idx):
+		AudioManager.play("invalid")
+		if view != null:
+			view.shake()
+		return false
 	if board_locked[idx]:
 		AudioManager.play("invalid")
 		if view != null:
@@ -300,15 +322,16 @@ func _try_send_bucket(idx: int) -> bool:
 		return false
 
 	var slot_before := conveyor_logic.size()
+	var neighbor_ids := Rules.unlock_targets(_present_bits(), idx, grid_cols, grid_rows)
 	board_present[idx] = false
 	board_remaining -= 1
 	var newly: Array[int] = []
-	for nb in _neighbors(idx):
+	for nb in neighbor_ids:
 		if board_present[nb] and board_locked[nb]:
 			board_locked[nb] = false
 			newly.append(nb)
 	var color := int((buckets_def[idx] as Dictionary)["color"])
-	conveyor_logic.append({"id": idx, "color": color, "remaining": capacity})
+	conveyor_logic.append({"id": idx, "color": color, "remaining": _capacity_for(color)})
 	sends += 1
 	var events := Rules.full_resolve(columns_logic, conveyor_logic)
 	busy = true
@@ -318,6 +341,7 @@ func _try_send_bucket(idx: int) -> bool:
 
 func _animate_send(idx: int, slot_before: int, newly: Array[int], events: Array) -> void:
 	AudioManager.play("send")
+	art_view.update()
 	var view: SandBucketView = bucket_views[idx]
 	view.z_index = 10
 	var target := conveyor_slot_center(mini(slot_before, conveyor_cap - 1))
@@ -328,6 +352,15 @@ func _animate_send(idx: int, slot_before: int, newly: Array[int], events: Array)
 	view.scale = Vector2.ONE
 	view.z_index = 0
 
+	# Buckets below in the same column slide up into the freed slot.
+	var col_x := idx % grid_cols
+	for j in total_buckets:
+		if board_present[j] and (j % grid_cols) == col_x:
+			var sv: SandBucketView = bucket_views[j]
+			if sv != null:
+				var stw := sv.create_tween()
+				stw.tween_property(sv, "position", board_bucket_pos(j), 0.14).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
 	for nb in newly:
 		var nv: SandBucketView = bucket_views[nb]
 		if nv != null:
@@ -337,47 +370,93 @@ func _animate_send(idx: int, slot_before: int, newly: Array[int], events: Array)
 			ptw.tween_property(nv, "scale", Vector2(1.15, 1.15), 0.07)
 			ptw.tween_property(nv, "scale", Vector2.ONE, 0.10)
 
+	# Aggregate collection events per bucket: a big picture can drop dozens of pixels.
+	var by_bucket := {}
 	for ev in events:
-		var col := int(ev["column"])
 		var id := int(ev["id"])
+		var col := int(ev["column"])
 		var cidx := int(ev["color"])
-		var col_list: Array = block_views[col]
-		if col_list.is_empty():
-			continue
-		var block: SandBlockView = col_list[0]
-		var from_pos: Vector2 = block.position
-		var target_view: SandBucketView = bucket_views[id]
-		if target_view == null:
-			continue
-		var grain: SandGrain = GrainView.new()
-		grain.setup(Gen.PALETTE[cidx])
-		grain.position = from_pos
-		grain.z_index = 30
-		fx_layer.add_child(grain)
-		var gtw := grain.create_tween()
-		gtw.tween_property(grain, "position", target_view.position, 0.085).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		await gtw.finished
-		grain.queue_free()
+		if not by_bucket.has(id):
+			by_bucket[id] = {"count": 0, "cols": [], "color": cidx}
+		var info: Dictionary = by_bucket[id]
+		info["count"] = int(info["count"]) + 1
+		var cols_list: Array = info["cols"]
+		if not cols_list.has(col):
+			cols_list.append(col)
 
-		col_list.remove_at(0)
-		block.queue_free()
-		for i in col_list.size():
-			var b: SandBlockView = col_list[i]
-			var btw := b.create_tween()
-			btw.tween_property(b, "position", column_block_pos(col, i), 0.07).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(level.get("seed", 0)) + sends * 7919 + idx * 131
+	for id in by_bucket.keys():
+		var info: Dictionary = by_bucket[id]
+		var tview: SandBucketView = bucket_views[id]
+		if tview == null:
+			continue
+		var cols_list: Array = info["cols"]
+		if cols_list.is_empty():
+			continue
+		var cidx := int(info["color"])
+		var base_col := Color(Gen.PALETTE[cidx])
+		var to_pos := tview.position + Vector2(0.0, -board_bucket_size * 0.10)
+		var sample_count := clampi(int(info["count"]), 6, 16)
+		for s in sample_count:
+			var grain: SandGrain = GrainView.new()
+			var gcol := base_col.lightened(rng.randf_range(0.05, 0.34)) if rng.randf() < 0.5 else base_col.darkened(rng.randf_range(0.05, 0.30))
+			grain.setup(gcol, clampf(cell_size * rng.randf_range(0.16, 0.28), 4.0, 9.0))
+			var col := int(cols_list[s % cols_list.size()])
+			var start := column_block_pos(col, 0) + Vector2(
+				rng.randf_range(-cell_size * 0.42, cell_size * 0.42),
+				rng.randf_range(-cell_size * 0.42, cell_size * 0.42)
+			)
+			grain.position = start
+			grain.z_index = 30
+			grain.rotation = rng.randf_range(-0.25, 0.25)
+			fx_layer.add_child(grain)
+			var landing := to_pos + Vector2(
+				rng.randf_range(-0.16, 0.16) * board_bucket_size,
+				rng.randf_range(-0.15, 0.05) * board_bucket_size
+			)
+			var delay := rng.randf_range(0.0, 0.22)
+			var flight := rng.randf_range(0.16, 0.26)
+			var gtw := grain.create_tween()
+			gtw.tween_interval(delay)
+			gtw.tween_property(grain, "position", landing, flight).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			gtw.parallel().tween_property(grain, "scale", Vector2(0.55, 0.55), flight)
+			gtw.tween_callback(grain.queue_free)
 
-		target_view.set_collected(target_view.collected + 1)
-		AudioManager.play("sand", 1.0 + 0.06 * float(target_view.collected % 3), -8.0)
-		if target_view.collected >= capacity:
-			AudioManager.play("box_full", 1.0, -5.0)
-			var full_tw := target_view.create_tween()
-			full_tw.tween_property(target_view, "scale", Vector2(1.16, 1.16), 0.07)
-			full_tw.tween_property(target_view, "scale", Vector2.ZERO, 0.12)
-			full_tw.parallel().tween_property(target_view, "modulate:a", 0.0, 0.12)
-			await full_tw.finished
-			target_view.queue_free()
+	# Progressively fill each bucket gauge in a few chunky steps.
+	var states: Array = []
+	var max_steps := 0
+	for id in by_bucket.keys():
+		var v: SandBucketView = bucket_views[id]
+		if v == null:
+			continue
+		var add := int((by_bucket[id] as Dictionary)["count"])
+		var steps := clampi(add, 1, 6)
+		states.append({"id": id, "start": v.collected, "add": add, "steps": steps})
+		max_steps = maxi(max_steps, steps)
+	for st in range(1, max_steps + 1):
+		for sdata in states:
+			var v: SandBucketView = bucket_views[int(sdata["id"])]
+			if v == null:
+				continue
+			var frac := minf(1.0, float(st) / float(int(sdata["steps"])))
+			var new_val := mini(v.capacity, int(sdata["start"]) + int(ceil(float(int(sdata["add"])) * frac)))
+			if new_val != v.collected:
+				v.set_collected(new_val)
+		AudioManager.play("sand", 1.0 + 0.06 * float(st % 3), -8.0)
+		await get_tree().create_timer(0.045).timeout
+
+	var full_views: Array = []
+	for id in by_bucket.keys():
+		var v: SandBucketView = bucket_views[id]
+		if v != null and v.collected >= v.capacity:
 			bucket_views[id] = null
-		await get_tree().create_timer(0.015).timeout
+			full_views.append(v)
+			AudioManager.play("box_full", 1.0, -5.0)
+			var ftw := v.create_tween()
+			ftw.tween_property(v, "scale", Vector2(1.16, 1.16), 0.07)
+			ftw.tween_property(v, "scale", Vector2.ZERO, 0.12)
+			ftw.parallel().tween_property(v, "modulate:a", 0.0, 0.12)
 
 	for i in conveyor_logic.size():
 		var id := int((conveyor_logic[i] as Dictionary)["id"])
@@ -385,7 +464,9 @@ func _animate_send(idx: int, slot_before: int, newly: Array[int], events: Array)
 		if v != null:
 			var st := v.create_tween()
 			st.tween_property(v, "position", conveyor_slot_center(i), 0.12).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	await get_tree().create_timer(0.13).timeout
+	await get_tree().create_timer(0.16).timeout
+	for fv in full_views:
+		fv.queue_free()
 
 	busy = false
 	_refresh_progress()

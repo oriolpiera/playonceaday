@@ -90,8 +90,8 @@ Thirteen daily puzzles plus the **Farm Tycoon** tick-driven resource mini-game.
 | [Bolt Sort](docs/design/bolt-sort-slice.md) | Unscrew plates and sort screws into colour boxes; a wrong box can lock and leave you stuck. | 6 | 5 |
 | [Pipe Rotate](docs/design/pipe-rotate.md) | Rotate tiles to connect water from the source to every outlet; beat the par move count. | 4 | 3 |
 | [Lights Out](docs/design/lights-out.md) | Tap a light to toggle its cross; turn everything off and aim for par. | 4 | 4 |
-| [Pixel Pop](docs/design/pixel-pop.md) | Peel pixel-art layers with three shooter queues and a bench; clear hard pixels to reveal the picture. | 4 | 4 |
-| [Sand Sort](docs/design/sand-sort.md) | Send buckets onto a five-slot conveyor to collect layered sand art; unlocked buckets can clog the belt. | 4 | 4 |
+| [Pixel Pop](docs/design/pixel-pop.md) | Peel pixel-art layers with three shooter queues and a bench; up to four balls lap at once and only edge-visible pixels can be hit. | 4 | 4 |
+| [Sand Sort](docs/design/sand-sort.md) | Send buckets from the top row onto a five-slot conveyor to drain a 30x30 pixel-art sand picture; columns rise and locked buckets can clog the belt. | 4 | 4 |
 | [Cube Arrows](docs/design/cube-arrows.md) | Rotate a 3D cube and tap arrows that can slide out of their face without hitting another arrow. | 4 | 3 |
 | [Long Arrows](docs/design/long-arrows.md) | White cube covered in long, bendable arrow paths; free arrows whose ray to the edge is clear. | 4 | 3 |
 | [Nonogram](docs/design/nonogram.md) | Picture-logic grid with row and column clues; fill cells, mark X, and reveal a colour picture. | 4 | 3 |
@@ -111,7 +111,7 @@ Thirteen daily puzzles plus the **Farm Tycoon** tick-driven resource mini-game.
 | Pipe Rotate | 7x7 (par ~86–122) / practice 6x6 (par ~58–85) |
 | Lights Out | 6x6, par ~12–18 |
 | Pixel Pop | 8x8, 5 colours, 20% hard pixels (difficulty 6: 25x25, 12 colours) |
-| Sand Sort | 12 buckets (4x3), 48 blocks, 7 columns |
+| Sand Sort | 30x30 sand picture (180x180 grains), 12 buckets (4x3), per-colour fills |
 | Cube Arrows | 6 faces 4x4, 72% filled (~54–75 arrows) |
 | Long Arrows | 6 faces 4x4, long bent + cross-face arrow paths (~22–28 arrows) |
 | Nonogram | 8x8 picture logic / practice 7x7 |

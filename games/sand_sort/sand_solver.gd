@@ -6,7 +6,7 @@ extends RefCounted
 const Rules := preload("res://games/sand_sort/sand_rules.gd")
 
 var conveyor_cap := 5
-var capacity := 3
+var capacities_by_color: Array[int] = []
 var grid_cols := 3
 var grid_rows := 2
 var bucket_colors: Array[int] = []
@@ -18,9 +18,11 @@ var limit_hit := false
 var memo: Dictionary = {}
 
 
-func solve(columns_in: Array, p_bucket_colors: Array[int], locked_in: Array[bool], p_capacity: int, p_conv_cap: int, p_cols: int, p_rows: int, p_limit: int) -> Array[int]:
+func solve(columns_in: Array, p_bucket_colors: Array[int], locked_in: Array[bool], p_capacities: Array, p_conv_cap: int, p_cols: int, p_rows: int, p_limit: int) -> Array[int]:
 	bucket_colors = p_bucket_colors
-	capacity = p_capacity
+	capacities_by_color.clear()
+	for cap in p_capacities:
+		capacities_by_color.append(int(cap))
 	conveyor_cap = p_conv_cap
 	grid_cols = p_cols
 	grid_rows = p_rows
@@ -75,6 +77,8 @@ func _dfs(columns: Array, present: int, locked: int, conveyor: Array, path: Arra
 			continue
 		if (locked & (1 << i)) != 0:
 			continue
+		if not Rules.is_top_bucket(present, i, grid_cols, grid_rows):
+			continue
 		cand.append(i)
 	if cand.is_empty():
 		memo[key] = true
@@ -98,13 +102,13 @@ func _dfs(columns: Array, present: int, locked: int, conveyor: Array, path: Arra
 		for e in conveyor:
 			conv_copy.append({"id": e["id"], "color": e["color"], "remaining": e["remaining"]})
 		var color: int = bucket_colors[idx]
-		conv_copy.append({"id": idx, "color": color, "remaining": capacity})
+		conv_copy.append({"id": idx, "color": color, "remaining": capacities_by_color[color]})
 		Rules.full_resolve(cols_copy, conv_copy)
 		if conv_copy.size() >= conveyor_cap:
 			continue  # would clog the conveyor
 		var new_present: int = present & ~(1 << idx)
 		var new_locked: int = locked & ~(1 << idx)
-		for nb in _neighbors(idx):
+		for nb in Rules.unlock_targets(present, idx, grid_cols, grid_rows):
 			if (new_present & (1 << nb)) != 0:
 				new_locked &= ~(1 << nb)
 		path.append(idx)
@@ -115,21 +119,6 @@ func _dfs(columns: Array, present: int, locked: int, conveyor: Array, path: Arra
 	if not limit_hit:
 		memo[key] = true
 	return false
-
-
-func _neighbors(idx: int) -> Array[int]:
-	var out: Array[int] = []
-	var x := idx % grid_cols
-	var y := idx / grid_cols
-	if x > 0:
-		out.append(idx - 1)
-	if x < grid_cols - 1:
-		out.append(idx + 1)
-	if y > 0:
-		out.append(idx - grid_cols)
-	if y < grid_rows - 1:
-		out.append(idx + grid_cols)
-	return out
 
 
 func _state_key(columns: Array, present: int, locked: int, conveyor: Array) -> String:
