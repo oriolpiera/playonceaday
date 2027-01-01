@@ -4,6 +4,7 @@ extends Node
 
 const Rules := preload("res://games/sushi_skewers/sushi_rules.gd")
 const Gen := preload("res://games/sushi_skewers/sushi_generator.gd")
+const IngredientView := preload("res://games/sushi_skewers/sushi_ingredient_view.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_sushi_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -65,6 +66,16 @@ func _ready() -> void:
 	var rot_end: Vector2 = game.belt_slot_center(0)
 	check(rot_start.distance_to(rot_end) > 0.5, "belt plates rotate over time")
 	check(absf(rot_end.distance_to(game.TABLE_CENTER) - game.TABLE_RING_R) < 0.01, "rotating belt slot stays on ring")
+	# Vector fallback path still exposes the quantity badge when a sprite is missing.
+	var fallback_icon = IngredientView.new()
+	fallback_icon.setup(0, 64.0)
+	fallback_icon.texture = null
+	fallback_icon.set_count_badge(2)
+	add_child(fallback_icon)
+	await get_tree().process_frame
+	check(fallback_icon.texture == null and fallback_icon.count_badge == 2, "vector fallback keeps quantity badge")
+	fallback_icon.queue_free()
+	await get_tree().process_frame
 
 	# Illegal picks leave the state untouched.
 	var before_state := JSON.stringify([game.skewers_logic, game.belt_logic, game.progress])

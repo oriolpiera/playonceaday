@@ -116,6 +116,8 @@ func _draw() -> void:
 		Color(1.0, 1.0, 1.0, 0.02),
 		6
 	)
+	if count_badge > 0:
+		_draw_count_badge(s)
 
 
 func _draw_count_badge(s: float) -> void:
