@@ -4,6 +4,7 @@ extends Node
 
 const Rules := preload("res://games/goods_sort/goods_rules.gd")
 const Gen := preload("res://games/goods_sort/goods_generator.gd")
+const ItemView := preload("res://games/goods_sort/goods_item_view.gd")
 const Registry := preload("res://core/game_registry.gd")
 const TEST_SAVE := "user://test_goods_progress.json"
 const TEST_DATE := "2001-01-01"
@@ -44,6 +45,17 @@ func _ready() -> void:
 	check(game.shelf_views.size() == exp_shelves, "%d shelf views" % exp_shelves)
 	check(game.item_views.size() == exp_shelves, "%d item view lists" % exp_shelves)
 	check(game.difficulty == int(cfg["daily_difficulty"]), "daily uses daily difficulty")
+	check(ResourceLoader.exists("res://assets/goods_sort/supermarket_bg.png"), "supermarket backdrop asset exists")
+	for k in 6:
+		check(ItemView.sprite_for(k) != null, "goods product sprite %d loads" % k)
+	var fallback_item = ItemView.new()
+	fallback_item.setup(0, Gen.PALETTE[0], 90.0)
+	fallback_item.texture = null
+	add_child(fallback_item)
+	await get_tree().process_frame
+	check(fallback_item.texture == null, "vector fallback item still renders without sprite")
+	fallback_item.queue_free()
+	await get_tree().process_frame
 
 	var solution: Array = game.level["solution"]
 	check(solution.size() > 0, "daily solution present")
